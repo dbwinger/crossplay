@@ -24,17 +24,33 @@ struct Card {
 enum class Mode : uint8_t { Choice, Written };
 
 constexpr int kChoices = 4;
-constexpr size_t kMaxCards = 200;
-constexpr size_t kMaxDeckBytes = 32 * 1024;
+constexpr size_t kMaxCards = 1000;
+constexpr size_t kMaxDeckBytes = 512 * 1024;
 // How many questions pass before a missed card is asked again.
 constexpr size_t kRetryGap = 3;
 // How many questions pass before a card answered right by choice is asked
 // written. Longer than kRetryGap so the term has to be recalled, not echoed.
 constexpr size_t kPromoteGap = 5;
 
+struct ParsedDeck {
+  std::vector<Card> cards;
+  // A valid card line existed past kMaxCards and was not read. Such a deck
+  // must never be written back, or the cards past the cap are lost.
+  bool truncated = false;
+};
+
 // One card per "term<TAB>definition" line, the layout Quizlet and Knowt export.
 // Lines without a tab, or with either side empty, are skipped.
-std::vector<Card> parseDeck(const std::string& text);
+ParsedDeck parseDeck(const std::string& text);
+
+// The inverse of parseDeck: one "term\tdefinition\n" line per card.
+std::string serializeDeck(const std::vector<Card>& cards);
+
+// 64-bit FNV-1a over term, a tab, and definition. Progress is keyed by it, so
+// editing either side of a card makes it a new card to the scheduler.
+uint64_t fingerprint(const Card& card);
+std::string fingerprintHex(uint64_t print);
+bool parseFingerprintHex(const std::string& hex, uint64_t& out);
 
 // The deck used when the card holds none of its own.
 std::vector<Card> sampleDeck();

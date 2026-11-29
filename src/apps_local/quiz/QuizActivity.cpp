@@ -40,7 +40,7 @@ void QuizActivity::onEnter() {
 void QuizActivity::loadDeck() {
   std::string text;
   if (Storage.exists(kDeckPath) && Storage.readFileToString("QUIZ", kDeckPath, quiz::kMaxDeckBytes, text)) {
-    cards = quiz::parseDeck(text);
+    cards = quiz::parseDeck(text).cards;
   }
   if (cards.size() < 2) {
     LOG_INF("QUIZ", "No usable deck at %s; using the sample deck", kDeckPath);

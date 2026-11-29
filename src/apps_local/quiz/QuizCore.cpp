@@ -29,21 +29,78 @@ std::string folded(const std::string& s) {
 
 }  // namespace
 
-std::vector<Card> parseDeck(const std::string& text) {
-  std::vector<Card> cards;
-  cards.reserve(32);
+ParsedDeck parseDeck(const std::string& text) {
+  ParsedDeck deck;
+  deck.cards.reserve(32);
   size_t lineStart = 0;
-  while (lineStart < text.size() && cards.size() < kMaxCards) {
+  while (lineStart < text.size()) {
     size_t lineEnd = text.find('\n', lineStart);
     if (lineEnd == std::string::npos) lineEnd = text.size();
     const size_t tab = text.find('\t', lineStart);
     if (tab != std::string::npos && tab < lineEnd) {
       Card card{trimmed(text, lineStart, tab), trimmed(text, tab + 1, lineEnd)};
-      if (!card.term.empty() && !card.definition.empty()) cards.push_back(std::move(card));
+      if (!card.term.empty() && !card.definition.empty()) {
+        if (deck.cards.size() >= kMaxCards) {
+          deck.truncated = true;
+          break;
+        }
+        deck.cards.push_back(std::move(card));
+      }
     }
     lineStart = lineEnd + 1;
   }
-  return cards;
+  return deck;
+}
+
+std::string serializeDeck(const std::vector<Card>& cards) {
+  std::string out;
+  size_t bytes = 0;
+  for (const Card& c : cards) bytes += c.term.size() + c.definition.size() + 2;
+  out.reserve(bytes);
+  for (const Card& c : cards) {
+    out += c.term;
+    out += '\t';
+    out += c.definition;
+    out += '\n';
+  }
+  return out;
+}
+
+uint64_t fingerprint(const Card& card) {
+  uint64_t hash = 0xcbf29ce484222325ULL;
+  const auto mix = [&hash](const unsigned char byte) {
+    hash ^= byte;
+    hash *= 0x100000001b3ULL;
+  };
+  for (const char c : card.term) mix(static_cast<unsigned char>(c));
+  mix('\t');
+  for (const char c : card.definition) mix(static_cast<unsigned char>(c));
+  return hash;
+}
+
+std::string fingerprintHex(const uint64_t print) {
+  static constexpr char kDigits[] = "0123456789abcdef";
+  std::string hex(16, '0');
+  for (int i = 15; i >= 0; --i) hex[static_cast<size_t>(i)] = kDigits[(print >> ((15 - i) * 4)) & 0xF];
+  return hex;
+}
+
+bool parseFingerprintHex(const std::string& hex, uint64_t& out) {
+  if (hex.size() != 16) return false;
+  uint64_t value = 0;
+  for (const char c : hex) {
+    int digit;
+    if (c >= '0' && c <= '9') {
+      digit = c - '0';
+    } else if (c >= 'a' && c <= 'f') {
+      digit = c - 'a' + 10;
+    } else {
+      return false;
+    }
+    value = (value << 4) | static_cast<uint64_t>(digit);
+  }
+  out = value;
+  return true;
 }
 
 std::vector<Card> sampleDeck() {

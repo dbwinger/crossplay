@@ -18,7 +18,6 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr const char* kDeckPath = "/quiz/deck.tsv";
-constexpr size_t kMaxTyped = 64;
 
 // Jersey for the device's own words, the reading serif for the cards'.
 toybox::Faces quizFaces() { return toybox::Faces{toybox::kButtonFontId, toybox::kReadingFontId, toybox::kDisplayFontId}; }
@@ -63,9 +62,7 @@ bool QuizActivity::keyboardShown() const {
   return !session.finished() && session.current().mode == quiz::Mode::Written && !answered;
 }
 
-const fui::KeyboardLayout& QuizActivity::keyboardLayout() const {
-  return fui::builtinKeyboardLayout(fui::KeyboardLayoutId::QwertyEn, shifted, symbols, true, false);
-}
+const fui::KeyboardLayout& QuizActivity::keyboardLayout() { return quizkb::layoutFor(kb); }
 
 void QuizActivity::choose(const int option) {
   const quiz::Question& q = session.current();
@@ -93,38 +90,23 @@ void QuizActivity::advance() {
   answered = false;
   chosen = -1;
   typed.clear();
-  shifted = false;
-  symbols = false;
+  kb.page = quizkb::Page::Letters;
+  kb.shifted = false;
   requestUpdate();
 }
 
 void QuizActivity::handleKey(const int value) {
-  switch (value) {
-    case fui::QWERTY_KEY_SHIFT:
-      shifted = !shifted;
-      break;
-    case fui::QWERTY_KEY_MODE:
-      symbols = !symbols;
-      shifted = false;
-      break;
-    case fui::QWERTY_KEY_LANG:
-      return;
-    case fui::QWERTY_KEY_ENTER:
+  switch (quizkb::applyKey(kb, typed, value, quiz::kMaxTermBytes)) {
+    case quizkb::KeyResult::Submit:
       submitTyped();
       return;
-    case fui::QWERTY_KEY_BACKSPACE:
-      if (typed.empty()) return;
-      typed.pop_back();
-      break;
-    default: {
-      const char* out = fui::keyboardOutputFor(keyboardLayout(), static_cast<int16_t>(value));
-      if (!out || typed.size() + strlen(out) > kMaxTyped) return;
-      typed += out;
-      if (shifted && !symbols) shifted = false;
-      break;
-    }
+    case quizkb::KeyResult::Ignored:
+      return;
+    case quizkb::KeyResult::Edited:
+    case quizkb::KeyResult::Relayout:
+      requestUpdate();
+      return;
   }
-  requestUpdate();
 }
 
 void QuizActivity::loop() {
@@ -212,7 +194,7 @@ void QuizActivity::render(RenderLock&&) {
   toybox::reportOverflow(interactions, "Quiz");
 
   if (keyboardShown()) {
-    toybox::drawSearchKeyboard(renderer, keyboardLayout(), symbols, quizui::ActionKey, keyboardTable);
+    toybox::drawSearchKeyboard(renderer, keyboardLayout(), kb.page == quizkb::Page::Symbols, quizui::ActionKey, keyboardTable);
   }
   renderer.displayBuffer();
 }

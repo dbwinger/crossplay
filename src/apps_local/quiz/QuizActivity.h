@@ -16,6 +16,7 @@
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxKeyboard.h"
 #include "../ui/ToyboxScreen.h"
+#include "QuizKeyboard.h"
 #include "QuizCore.h"
 
 class QuizActivity final : public Activity {
@@ -37,7 +38,7 @@ class QuizActivity final : public Activity {
   void advance();
   void handleKey(int value);
   bool keyboardShown() const;
-  const freeink::ui::KeyboardLayout& keyboardLayout() const;
+  const freeink::ui::KeyboardLayout& keyboardLayout();
 
   std::vector<quiz::Card> cards;
   quiz::Session session;
@@ -45,8 +46,7 @@ class QuizActivity final : public Activity {
   bool lastCorrect = false;
   int chosen = -1;
   std::string typed;
-  bool shifted = false;
-  bool symbols = false;
+  quizkb::KeyboardState kb;
 
   toybox::Interactions interactions;
   bool interactionsReady = false;

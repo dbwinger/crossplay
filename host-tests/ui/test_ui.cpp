@@ -42,6 +42,7 @@
 #include "../../src/apps_local/picross/PicrossScreens.h"
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
+#include "../../src/apps_local/quiz/QuizKeyboard.h"
 #include "../../src/apps_local/readingstats/ReadingStatsScreens.h"
 #include "../../src/apps_local/readingstats/ReadingStatsTitles.h"
 #include "../../src/apps_local/rss/RssScreens.h"
@@ -18100,7 +18101,56 @@ void testReadingStatsTitlesFitTheirBox() {
   }
 }
 
+// --- QUIZ -------------------------------------------------------------------
+
+namespace quiztest {
+
+void accentPageTypesAndErasesAccents() {
+  quizkb::KeyboardState s;
+  std::string t;
+  CHECK(quizkb::applyKey(s, t, quizkb::kKeyAccents, 64) == quizkb::KeyResult::Relayout);
+  CHECK(s.page == quizkb::Page::Accents);
+  const fui::KeyboardLayout& layout = quizkb::layoutFor(s);
+  int letters = 0;
+  for (int r = 0; r < layout.rowCount; ++r) {
+    for (int k = 0; k < layout.rows[r].count; ++k) {
+      if (fui::keyboardOutputFor(layout, layout.rows[r].keys[k].value)) ++letters;
+    }
+  }
+  CHECK(letters == 25 + 1);
+  CHECK(quizkb::applyKey(s, t, 2000, 64) == quizkb::KeyResult::Edited);
+  CHECK(t == "\xc3\xa9");
+  CHECK(quizkb::applyKey(s, t, fui::QWERTY_KEY_BACKSPACE, 64) == quizkb::KeyResult::Edited && t.empty());
+  CHECK(quizkb::applyKey(s, t, quizkb::kKeyAccents, 64) == quizkb::KeyResult::Relayout &&
+        s.page == quizkb::Page::Letters);
+}
+
+void lettersPageHasTheAccentKeyBesideMode() {
+  quizkb::KeyboardState s;
+  const fui::KeyboardLayout& layout = quizkb::layoutFor(s);
+  const fui::KeyboardRow& bottom = layout.rows[layout.rowCount - 1];
+  CHECK(bottom.count >= 2);
+  CHECK(bottom.keys[0].value == fui::QWERTY_KEY_MODE && bottom.keys[1].value == quizkb::kKeyAccents);
+  std::string t;
+  CHECK(quizkb::applyKey(s, t, fui::QWERTY_KEY_ENTER, 64) == quizkb::KeyResult::Submit);
+}
+
+void shiftedAccentPageGivesCapitals() {
+  quizkb::KeyboardState s;
+  std::string t;
+  quizkb::applyKey(s, t, quizkb::kKeyAccents, 64);
+  quizkb::applyKey(s, t, fui::QWERTY_KEY_SHIFT, 64);
+  CHECK(quizkb::applyKey(s, t, 2022, 64) == quizkb::KeyResult::Edited);
+  CHECK(t == "\xc5\x92");  // the 23rd accent, oe ligature, capital
+  CHECK(!s.shifted);
+}
+
+}  // namespace quiztest
+
 int main() {
+  quiztest::accentPageTypesAndErasesAccents();
+  quiztest::lettersPageHasTheAccentKeyBesideMode();
+  quiztest::shiftedAccentPageGivesCapitals();
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
   weathertest::mainDrawsOnlyTheDaysItHas();

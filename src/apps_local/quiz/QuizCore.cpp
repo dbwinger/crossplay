@@ -24,17 +24,27 @@ uint32_t lowerAccented(const uint32_t cp) {
   return cp;
 }
 
-// Letters and digits, lowercased, accents kept. What a typed answer has to
-// equal for its accents to count as right.
+// Not a letter or digit, and nothing the keyboard can type: Latin-1 symbols
+// and the no-break space, combining marks left after composition, general
+// punctuation (curly quotes, dashes, thin spaces), currency, and the BOM.
+bool isFoldedAway(const uint32_t cp) {
+  return (cp >= 0x80 && cp <= 0xBF) || cp == 0xD7 || cp == 0xF7 || (cp >= 0x300 && cp <= 0x36F) ||
+         (cp >= 0x2000 && cp <= 0x206F) || (cp >= 0x20A0 && cp <= 0x20CF) || cp == 0xFEFF;
+}
+
+// Letters and digits, lowercased, accents kept: what a pick or a typed answer
+// has to equal for its accents to count as right. Text is composed first, so
+// a decomposed "e" + U+0301 reads as the "é" it displays as.
 std::string foldKeepingAccents(const std::string& s) {
+  const std::string composed = utf8ComposeNfc(s);
   std::string out;
-  out.reserve(s.size());
-  const auto* p = reinterpret_cast<const unsigned char*>(s.c_str());
+  out.reserve(composed.size());
+  const auto* p = reinterpret_cast<const unsigned char*>(composed.c_str());
   while (*p) {
     const uint32_t cp = utf8NextCodepoint(&p);
     if (cp < 0x80) {
       if (std::isalnum(static_cast<int>(cp))) out += static_cast<char>(std::tolower(static_cast<int>(cp)));
-    } else {
+    } else if (!isFoldedAway(cp)) {
       utf8AppendCodepoint(lowerAccented(cp), out);
     }
   }
@@ -43,17 +53,26 @@ std::string foldKeepingAccents(const std::string& s) {
 
 bool isNameSpace(const char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
-std::string asciiLower(std::string s) {
-  for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  return s;
+// A deck name as the card's FAT long-name lookup compares it: case folded
+// for ASCII and for the accented capitals, so "étude" and "Étude" are one file.
+std::string nameKey(const std::string& s) {
+  std::string out;
+  out.reserve(s.size());
+  const auto* p = reinterpret_cast<const unsigned char*>(s.c_str());
+  while (*p) {
+    const uint32_t cp = utf8NextCodepoint(&p);
+    utf8AppendCodepoint(cp < 0x80 ? static_cast<uint32_t>(std::tolower(static_cast<int>(cp))) : lowerAccented(cp), out);
+  }
+  return out;
 }
 
 }  // namespace
 
 std::string foldAnswer(const std::string& s) {
+  const std::string composed = utf8ComposeNfc(s);
   std::string out;
-  out.reserve(s.size());
-  const auto* p = reinterpret_cast<const unsigned char*>(s.c_str());
+  out.reserve(composed.size());
+  const auto* p = reinterpret_cast<const unsigned char*>(composed.c_str());
   while (*p) {
     uint32_t cp = utf8NextCodepoint(&p);
     switch (cp) {
@@ -77,11 +96,20 @@ std::string foldAnswer(const std::string& s) {
     }
     if (cp < 0x80) {
       if (std::isalnum(static_cast<int>(cp))) out += static_cast<char>(std::tolower(static_cast<int>(cp)));
-    } else {
+    } else if (!isFoldedAway(cp)) {
       utf8AppendCodepoint(cp, out);
     }
   }
   return out;
+}
+
+bool choiceMatches(const std::string& picked, const std::string& expected) {
+  return foldKeepingAccents(picked) == foldKeepingAccents(expected);
+}
+
+size_t typedLimit(const std::string& term) {
+  constexpr size_t kSlack = 16;
+  return term.size() + kSlack > kMaxTermBytes ? term.size() + kSlack : kMaxTermBytes;
 }
 
 bool accentsDiffer(const std::string& typed, const std::string& expected) {
@@ -113,10 +141,10 @@ NameError validateDeckName(const std::string& name, const std::vector<std::strin
   if (n.find_first_of("/\\:*?\"<>|") != std::string::npos) return NameError::BadChar;
   if (n.front() == '.') return NameError::LeadingDot;
   if (n.back() == '.') return NameError::BadEnding;
-  const std::string folded = asciiLower(n);
-  const std::string self = asciiLower(current);
+  const std::string folded = nameKey(n);
+  const std::string self = nameKey(current);
   for (const std::string& other : existing) {
-    const std::string o = asciiLower(other);
+    const std::string o = nameKey(other);
     if (o == folded && o != self) return NameError::Taken;
   }
   return NameError::None;
@@ -145,7 +173,8 @@ const char* nameErrorText(const NameError error) {
 ParsedDeck parseDeck(const std::string& text) {
   ParsedDeck deck;
   deck.cards.reserve(32);
-  size_t lineStart = 0;
+  // A byte-order mark from a Windows export would otherwise lead the first term.
+  size_t lineStart = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
   while (lineStart < text.size()) {
     size_t lineEnd = text.find('\n', lineStart);
     if (lineEnd == std::string::npos) lineEnd = text.size();

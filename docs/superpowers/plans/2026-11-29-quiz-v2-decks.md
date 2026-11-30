@@ -367,4 +367,4 @@ void testQuizAccentPage() {
 - [ ] **Step 1: Run** `host-tests/quiz/run.sh` and `host-tests/ui/run.sh` — expected: both pass.
 - [ ] **Step 2: Build** `pio run -e sticky` — expected: success. Flash with `pio run -e sticky -t upload --upload-port /dev/ttyACM0` (port access needs the owner's `setfacl`, as before).
 - [ ] **Step 3: On the Sticky** (serial bridge `tools_local/device/drive.py` or by hand): create a deck, add a card with `é`, study one question, reboot mid-session, reopen → resumes; confirm boot log has no `No glyph for codepoint`.
-- [ ] **Step 4: Update** `docs/apps/` with a `quiz.md` page (deck format, progress file, controls) and commit `docs(quiz): v2 behaviour`.
+- [ ] **Step 4: Update** `docs/apps/` with a `quiz.md` page (deck format, progress file, controls) and commit `docs(quiz): v2 behavior`.

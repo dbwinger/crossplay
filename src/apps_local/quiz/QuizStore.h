@@ -17,14 +17,15 @@
 namespace quizstore {
 
 // Deck names, sorted with ASCII case folded, at most 200. Creates the folders,
-// recovers a "<name>.tsv.tmp" whose .tsv is missing, and on a card with no
-// decks at all writes the sample deck as "Capitals".
+// recovers a "<name>.tsv.tmp" whose .tsv is missing, and on a card that has
+// never had a /quiz folder writes the sample deck as "Capitals".
 std::vector<std::string> listDecks();
 
 struct LoadedDeck {
   std::vector<quiz::Card> cards;
-  // The file could not be read whole (too big, unreadable, or past the card
-  // cap). Nothing may ever write it: the next save would lose cards.
+  // The file could not be read whole (too big, unreadable, past the card cap,
+  // or holding no cards at all). Nothing may ever write it: the next save
+  // would lose what is in it.
   bool readOnly = false;
 };
 
@@ -35,6 +36,10 @@ bool saveDeck(const std::string& name, const std::vector<quiz::Card>& cards);
 bool loadProgress(const std::string& name, quiz::Progress& out);
 bool saveProgress(const std::string& name, const quiz::Progress& progress);
 void deleteProgress(const std::string& name);
+
+// A deck file (or its unfinished .tmp) by this name is on the card, as FAT
+// sees names: case folded, accented capitals included.
+bool deckExists(const std::string& name);
 
 bool renameDeck(const std::string& from, const std::string& to);
 bool deleteDeck(const std::string& name);

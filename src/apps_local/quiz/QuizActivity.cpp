@@ -64,6 +64,15 @@ void QuizActivity::prepareForSleep() {
   if (view != View::DeckList && !deckName.empty()) quizstore::setResumeDeck(deckName);
 }
 
+bool QuizActivity::handleHomeGesture() {
+  if ((view == View::Editor && editorDirty()) || (view == View::Name && nameDirty())) {
+    RenderLock lock;
+    back();
+    return true;
+  }
+  return false;
+}
+
 bool QuizActivity::preventAutoSleep() {
   if (view == View::Editor) return editorDirty();
   if (view == View::Name) return nameDirty();
@@ -83,18 +92,21 @@ void QuizActivity::show(const View next) {
 void QuizActivity::refreshDeckList() {
   decks = quizstore::listDecks();
   deckCounts.assign(decks.size(), std::string());
+  countsDirty = true;
   const int pages = pagesFor(static_cast<int>(decks.size()), quizui::kDeckRowsPerPage);
   if (deckPage >= pages) deckPage = pages - 1;
 }
 
 // Only the page on screen: reading every deck to open the list would cost a
-// file per deck on a slow card.
+// file per deck on a slow card. Runs in loop(), off the render task; the card
+// reads happen unlocked and only the finished strings go in under the lock.
 void QuizActivity::computeVisibleCounts() {
+  countsDirty = false;
   const int first = deckPage * quizui::kDeckRowsPerPage;
   const int last = std::min(static_cast<int>(decks.size()), first + quizui::kDeckRowsPerPage);
+  std::vector<std::pair<int, std::string>> found;
   for (int i = first; i < last; ++i) {
-    std::string& count = deckCounts[static_cast<size_t>(i)];
-    if (!count.empty()) continue;
+    if (!deckCounts[static_cast<size_t>(i)].empty()) continue;
     const quizstore::LoadedDeck d = quizstore::loadDeck(decks[static_cast<size_t>(i)]);
     std::vector<uint64_t> p;
     for (const int index : quiz::uniqueCards(d.cards)) {
@@ -104,8 +116,14 @@ void QuizActivity::computeVisibleCounts() {
     quizstore::loadProgress(decks[static_cast<size_t>(i)], saved);
     char text[24];
     snprintf(text, sizeof(text), "%d/%d", quiz::learnedCount(p, saved), static_cast<int>(p.size()));
-    count = text;
+    found.emplace_back(i, text);
   }
+  if (found.empty()) return;
+  {
+    RenderLock lock;
+    for (auto& entry : found) deckCounts[static_cast<size_t>(entry.first)] = std::move(entry.second);
+  }
+  requestUpdate();
 }
 
 void QuizActivity::rebuildPrints() {
@@ -160,8 +178,23 @@ void QuizActivity::submitName() {
     return;
   }
   const std::string name = quiz::trimName(nameText);
+  // The list can miss a file (past the 200 it shows, or a leftover .tmp), and
+  // FAT matches names case-blind: ask the card itself before writing.
+  const bool sameDeck = renaming && quiz::validateDeckName(name, {deckName}) == quiz::NameError::Taken;
+  if (!sameDeck && quizstore::deckExists(name)) {
+    nameError = quiz::nameErrorText(quiz::NameError::Taken);
+    requestUpdate();
+    return;
+  }
   if (renaming) {
-    if (name != deckName && quizstore::renameDeck(deckName, name)) deckName = name;
+    if (name != deckName) {
+      if (!quizstore::renameDeck(deckName, name)) {
+        nameError = "COULDN'T RENAME";
+        requestUpdate();
+        return;
+      }
+      deckName = name;
+    }
     refreshDeckList();
     show(View::Deck);
     return;
@@ -181,7 +214,10 @@ void QuizActivity::deleteDeckConfirmed() {
     show(View::Deck);
     return;
   }
-  quizstore::deleteDeck(deckName);
+  if (!quizstore::deleteDeck(deckName)) {
+    show(View::Deck);
+    return;
+  }
   deckName.clear();
   refreshDeckList();
   show(View::DeckList);
@@ -213,7 +249,7 @@ void QuizActivity::choose(const int option) {
   if (answered || q.mode != quiz::Mode::Choice || option < 0 || option >= q.optionCount) return;
   chosen = option;
   // By text, not by card: two cards can share a term.
-  lastCorrect = quiz::answersMatch(studyCard(q.options[option]).term, studyCard(q.card).term);
+  lastCorrect = quiz::choiceMatches(studyCard(q.options[option]).term, studyCard(q.card).term);
   showSpelling = false;
   session.grade(lastCorrect);
   answered = true;
@@ -257,6 +293,7 @@ void QuizActivity::openEditor(const int index) {
   originalDefinition = editDefinition;
   editFocus = 0;
   termMissing = definitionMissing = false;
+  editError = "";
   show(View::Editor);
 }
 
@@ -287,6 +324,8 @@ void QuizActivity::saveCard() {
   }
   if (!quizstore::saveDeck(deckName, next)) {
     LOG_ERR("QUIZ", "Card not saved to %s", deckName.c_str());
+    editError = "COULDN'T SAVE";
+    requestUpdate();
     return;
   }
   deck.cards = std::move(next);
@@ -305,6 +344,7 @@ void QuizActivity::deleteCardConfirmed() {
   next.erase(next.begin() + editIndex);
   if (!quizstore::saveDeck(deckName, next)) {
     LOG_ERR("QUIZ", "Card not deleted from %s", deckName.c_str());
+    editError = "COULDN'T DELETE";
     show(View::Editor);
     return;
   }
@@ -391,6 +431,7 @@ void QuizActivity::turnPage(const int delta) {
     const int next = std::max(0, std::min(pages - 1, deckPage + delta));
     if (next == deckPage) return;
     deckPage = next;
+    countsDirty = true;
   } else if (view == View::Cards) {
     const int pages = pagesFor(static_cast<int>(deck.cards.size()), quizui::kCardRowsPerPage);
     const int next = std::max(0, std::min(pages - 1, cardsPage + delta));
@@ -479,8 +520,9 @@ void QuizActivity::handleKey(const int value) {
   size_t limit = 0;
   switch (view) {
     case View::Study:
+      if (session.finished()) return;
       text = &typed;
-      limit = quiz::kMaxTermBytes;
+      limit = quiz::typedLimit(studyCard(session.current().card).term);
       break;
     case View::Editor:
       text = editFocus == 0 ? &editTerm : &editDefinition;
@@ -523,25 +565,39 @@ bool QuizActivity::keyboardVisible() const {
   return view == View::Study && !session.finished() && session.current().mode == quiz::Mode::Written && !answered;
 }
 
+// Every change to what render() reads happens under RenderLock: the render
+// task draws from these strings and the keyboard layout while the loop runs.
 void QuizActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    if (view == View::DeckList) {
+      shelf::leave(renderer, mappedInput);
+      return;
+    }
+    RenderLock lock;
     back();
     return;
   }
   if (view == View::Study && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    RenderLock lock;
     advance();
+    return;
+  }
+  if (view == View::DeckList && countsDirty) {
+    computeVisibleCounts();
     return;
   }
   if (view == View::DeckList || view == View::Cards) {
     const MappedInputManager::SwipeDir swipe = mappedInput.wasSwipe();
     if (mappedInput.wasReleased(MappedInputManager::Button::Down) ||
         mappedInput.wasReleased(MappedInputManager::Button::PageForward) || swipe == MappedInputManager::SwipeDir::Up) {
+      RenderLock lock;
       turnPage(1);
       return;
     }
     if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
         mappedInput.wasReleased(MappedInputManager::Button::PageBack) ||
         swipe == MappedInputManager::SwipeDir::Down) {
+      RenderLock lock;
       turnPage(-1);
       return;
     }
@@ -558,12 +614,14 @@ void QuizActivity::loop() {
   if (keyboardVisible()) {
     const fui::ActionEvent key = keyboardTable.routePublished(input);
     if (key.action == quizui::ActionKey) {
+      RenderLock lock;
       handleKey(static_cast<int>(key.value));
       return;
     }
   }
   if (!interactionsReady) return;
   const fui::ActionEvent event = interactions.route(input);
+  RenderLock lock;
   routeAction(static_cast<int>(event.action), static_cast<int>(event.value));
 }
 
@@ -582,7 +640,6 @@ void QuizActivity::render(RenderLock&&) {
 
   switch (view) {
     case View::DeckList: {
-      computeVisibleCounts();
       quizui::DeckListModel model;
       model.page = deckPage;
       model.pageCount = pagesFor(static_cast<int>(decks.size()), quizui::kDeckRowsPerPage);
@@ -658,6 +715,7 @@ void QuizActivity::render(RenderLock&&) {
       model.focus = editFocus;
       model.termMissing = termMissing;
       model.definitionMissing = definitionMissing;
+      model.error = editError;
       model.keyboardTop = keyboardTop;
       quizui::buildEditor(screen, model);
       break;

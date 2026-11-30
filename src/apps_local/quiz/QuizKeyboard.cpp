@@ -68,7 +68,7 @@ const fui::KeyboardLayout& layoutFor(KeyboardState& s) {
   if (s.page == Page::Accents) {
     s.rows[0] = row(s.shifted ? kAccentShiftRow1 : kAccentRow1);
     s.rows[1] = row(s.shifted ? kAccentShiftRow2 : kAccentRow2);
-    // 16 of the 20 units: centred like the SDK's shorter letter rows.
+    // 16 of the 20 units: centered like the SDK's shorter letter rows.
     s.rows[2] = row(s.shifted ? kAccentShiftRow3 : kAccentRow3, 2);
     s.rows[3] = row(kAccentBottom);
     s.layout = fui::KeyboardLayout{s.rows, 4};

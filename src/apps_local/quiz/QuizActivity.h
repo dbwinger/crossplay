@@ -37,6 +37,8 @@ class QuizActivity final : public Activity {
   void render(RenderLock&&) override;
   // Typing on e-ink is slow; the idle timer must not throw it away.
   bool preventAutoSleep() override;
+  // The home gesture asks before an unsaved card or name is thrown away.
+  bool handleHomeGesture() override;
 
  private:
   enum class View : uint8_t { DeckList, Deck, Study, Cards, Editor, Name, Confirm };
@@ -83,6 +85,7 @@ class QuizActivity final : public Activity {
 
   std::vector<std::string> decks;
   std::vector<std::string> deckCounts;  // "learned/total" per deck, "" until computed
+  bool countsDirty = false;             // the visible page's counts still to read, in loop()
   int deckPage = 0;
 
   std::string deckName;
@@ -109,6 +112,7 @@ class QuizActivity final : public Activity {
   int editFocus = 0;
   bool termMissing = false;
   bool definitionMissing = false;
+  const char* editError = "";
 
   bool renaming = false;
   std::string nameText;

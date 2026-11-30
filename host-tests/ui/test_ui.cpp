@@ -18270,6 +18270,19 @@ void editorStaysAboveTheKeyboard() {
   CHECK(drewText(editing, "EDIT CARD") && quizCan(quizReachable(editing), quizui::ActionDeleteCard));
 }
 
+void editorSaysWhySaveFailed() {
+  quizui::EditorModel model;
+  model.isNew = false;
+  model.term = "huis";
+  model.definition = "house";
+  model.error = "COULDN'T SAVE";
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildEditor);
+  CHECK(drewText(out, "COULDN'T SAVE"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+}
+
 void nameScreenSaysWhatIsWrong() {
   quizui::NameModel model;
   model.title = "NEW DECK";
@@ -18324,6 +18337,7 @@ int main() {
   quiztest::deckScreenOffersWhatTheDeckAllows();
   quiztest::cardListAddsUnlessReadOnly();
   quiztest::editorStaysAboveTheKeyboard();
+  quiztest::editorSaysWhySaveFailed();
   quiztest::nameScreenSaysWhatIsWrong();
   quiztest::confirmAsksAndOffersBothWays();
   quiztest::studyShowsTheSpellingAndGoesBackToTheDeck();

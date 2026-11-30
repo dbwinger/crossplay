@@ -162,9 +162,44 @@ void testSessionsAlwaysFinish() {
   }
 }
 
+// Final review: FAT compares names with accented capitals folded, so a name
+// differing only there would replace the other deck's file.
+void testAccentedCaseNameIsTaken() {
+  const std::vector<std::string> have = {"\xc3\x89tude", "\xc5\x92uvre"};  // Étude, Œuvre
+  CHECK(validateDeckName("\xc3\xa9tude", have) == NameError::Taken);       // étude
+  CHECK(validateDeckName("\xc5\x93uvre", have) == NameError::Taken);       // œuvre
+  CHECK(validateDeckName("etude", have) == NameError::None);               // a different file
+}
+
+// Final review: multiple choice keeps accents; ou and où are different answers.
+void testChoiceKeepsAccents() {
+  CHECK(!choiceMatches("ou", "o\xc3\xb9"));
+  CHECK(choiceMatches("o\xc3\xb9", "o\xc3\xb9"));
+  CHECK(choiceMatches("Paris", "paris"));
+}
+
+// Final review: imported text the keyboard cannot type must still be matchable.
+void testTypedAnswersIgnoreUntypeablePunctuation() {
+  CHECK(answersMatch("l'eau", "l\xe2\x80\x99" "eau"));               // curly apostrophe
+  CHECK(answersMatch("ca va", "\xc3\xa7" "a\xc2\xa0va"));            // no-break space
+  CHECK(answersMatch("oui", "\xc2\xab oui \xc2\xbb"));               // guillemets
+  CHECK(answersMatch("een", "e\xcc\x81" "e\xcc\x81n"));              // NFD één
+  CHECK(typedLimit(std::string(100, 'x')) >= 100);
+  CHECK(typedLimit("kort") == kMaxTermBytes);
+}
+
+void testByteOrderMarkIsDropped() {
+  const ParsedDeck d = parseDeck("\xef\xbb\xbftermA\tdef\n");
+  CHECK(d.cards.size() == 1 && d.cards[0].term == "termA");
+}
+
 }  // namespace
 
 int main() {
+  testAccentedCaseNameIsTaken();
+  testChoiceKeepsAccents();
+  testTypedAnswersIgnoreUntypeablePunctuation();
+  testByteOrderMarkIsDropped();
   testResumeUnanswered();
   testResumeAfterAnswerSkipsIt();
   testEditedCardResets();

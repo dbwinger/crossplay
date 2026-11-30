@@ -122,6 +122,8 @@ struct EditorModel {
   int focus = 0;  // 0 term, 1 definition
   bool termMissing = false;
   bool definitionMissing = false;
+  // Why the last SAVE or DELETE did not happen; "" when nothing went wrong.
+  const char* error = "";
   int16_t keyboardTop = 0;
 };
 

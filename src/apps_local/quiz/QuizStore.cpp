@@ -61,6 +61,9 @@ void ensureFolders() {
 }  // namespace
 
 std::vector<std::string> listDecks() {
+  // The sample deck is for a card that has never held Quiz at all, not for a
+  // folder the owner has emptied: they deleted Capitals on purpose.
+  const bool firstRun = !Storage.exists(kDir);
   ensureFolders();
   std::vector<std::string> names;
   names.reserve(32);
@@ -81,7 +84,7 @@ std::vector<std::string> listDecks() {
     }
     if (endsWith(file, kDeckExt)) names.push_back(file.substr(0, file.size() - std::char_traits<char>::length(kDeckExt)));
   }
-  if (names.empty()) {
+  if (firstRun && names.empty() && !deckExists("Capitals")) {
     if (saveDeck("Capitals", quiz::sampleDeck())) names.push_back("Capitals");
   }
   std::sort(names.begin(), names.end(),
@@ -114,6 +117,12 @@ LoadedDeck loadDeck(const std::string& name) {
   deck.cards = std::move(parsed.cards);
   if (parsed.truncated) {
     LOG_ERR("QUIZ", "%s has more than %u cards; read-only", path.c_str(), static_cast<unsigned>(quiz::kMaxCards));
+    deck.readOnly = true;
+  }
+  // Text with no tab-separated line at all (a comma-separated export, say) is
+  // not a deck to add to: the first save would replace the whole file.
+  if (deck.cards.empty()) {
+    LOG_ERR("QUIZ", "%s has no term<TAB>definition lines; read-only", path.c_str());
     deck.readOnly = true;
   }
   return deck;
@@ -178,7 +187,23 @@ void deleteProgress(const std::string& name) {
   if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
 }
 
+bool deckExists(const std::string& name) {
+  return Storage.exists(deckPath(name).c_str()) || Storage.exists((deckPath(name) + ".tmp").c_str());
+}
+
 bool renameDeck(const std::string& from, const std::string& to) {
+  // FAT refuses a rename onto a name that differs only in case (the target
+  // "exists"), so a case-only change goes through a name of its own first.
+  if (lowered(from) == lowered(to) && from != to) {
+    const std::string step = from + ".renaming";
+    if (!Storage.rename(deckPath(from).c_str(), deckPath(step).c_str())) {
+      LOG_ERR("QUIZ", "Cannot rename deck %s", from.c_str());
+      return false;
+    }
+    const std::string oldProgress = progressPath(from);
+    if (Storage.exists(oldProgress.c_str())) Storage.rename(oldProgress.c_str(), progressPath(step).c_str());
+    return renameDeck(step, to);
+  }
   if (!Storage.rename(deckPath(from).c_str(), deckPath(to).c_str())) {
     LOG_ERR("QUIZ", "Cannot rename deck %s to %s", from.c_str(), to.c_str());
     return false;

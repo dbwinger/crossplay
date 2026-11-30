@@ -361,6 +361,9 @@ void buildEditor(toybox::Screen& screen, const EditorModel& model) {
                controlButton(screen, "DELETE", ActionDeleteCard));
   }
 
+  if (model.error && model.error[0]) {
+    screen.target().text(screen.takeBottom(kLabelHeight, toybox::kGutter / 2), model.error, labelStyle());
+  }
   lineOfText(screen, model.termMissing ? "TERM REQUIRED" : "TERM", labelStyle(), kLabelHeight);
   textField(screen, screen.takeTop(kFieldHeight, toybox::kGutter), model.term, model.focus == 0, ActionFocusTerm);
   lineOfText(screen, model.definitionMissing ? "DEFINITION REQUIRED" : "DEFINITION", labelStyle(), kLabelHeight);

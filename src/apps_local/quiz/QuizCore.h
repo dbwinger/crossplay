@@ -70,6 +70,14 @@ bool answersMatch(const std::string& typed, const std::string& expected);
 // show the right spelling under the verdict.
 bool accentsDiffer(const std::string& typed, const std::string& expected);
 
+// Multiple choice: case and punctuation fold, accents do not. Picking "ou"
+// when the answer is "où" is wrong.
+bool choiceMatches(const std::string& picked, const std::string& expected);
+
+// How many bytes a typed answer to `term` may run to: never less than the
+// keyboard's term limit, and never too short to type an imported term whole.
+size_t typedLimit(const std::string& term);
+
 // Appends `utf8` unless the result would exceed `maxBytes`; false and
 // unchanged when it would.
 bool appendLimited(std::string& text, const char* utf8, size_t maxBytes);

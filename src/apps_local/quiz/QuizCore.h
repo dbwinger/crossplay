@@ -96,11 +96,37 @@ struct Question {
   int correctOption = -1;
 };
 
+// Indices of the first card for each fingerprint, in deck order. Exact
+// duplicates are one card to study; sessions run over these "study cards".
+std::vector<int> uniqueCards(const std::vector<Card>& cards);
+
+// A deck's saved place, keyed by fingerprint so it survives cards being
+// added, edited, deleted or reordered.
+struct Progress {
+  std::vector<uint64_t> learned;
+  std::vector<std::pair<uint64_t, Mode>> queue;
+  int answered = 0;
+  int right = 0;
+};
+
+// How many of `prints` the saved progress has learned, without a session.
+int learnedCount(const std::vector<uint64_t>& prints, const Progress& saved);
+
 class Session {
  public:
-  void start(int cardCount, uint32_t seed);
+  // Starts over `prints` (study card i has fingerprint prints[i]) from a saved
+  // place. Saved entries for cards no longer present are dropped; cards that
+  // are neither learned nor queued (new or edited) join the end as multiple
+  // choice. An empty `saved` starts fresh, shuffled.
+  void restore(const std::vector<uint64_t>& prints, const Progress& saved, uint32_t seed);
+
+  // The place to save. With `answeredPending` the current question was graded
+  // but NEXT not yet tapped, so it is left out: its follow-up is already
+  // scheduled and asking it again would repeat it.
+  Progress snapshot(const std::vector<uint64_t>& prints, bool answeredPending) const;
 
   bool finished() const { return pos_ >= queue_.size(); }
+  bool complete() const { return finished() && learned_ == cardCount_; }
   const Question& current() const { return question_; }
 
   // Records the answer to the current question and schedules what follows
@@ -124,6 +150,7 @@ class Session {
   void buildQuestion();
 
   std::vector<Item> queue_;
+  std::vector<bool> learnedCard_;
   size_t pos_ = 0;
   Question question_;
   int cardCount_ = 0;

@@ -50,7 +50,10 @@ void QuizActivity::loadDeck() {
 }
 
 void QuizActivity::restart() {
-  session.start(static_cast<int>(cards.size()), static_cast<uint32_t>(millis()) * 2654435761u + 1u);
+  std::vector<uint64_t> prints;
+  prints.reserve(cards.size());
+  for (const quiz::Card& card : cards) prints.push_back(quiz::fingerprint(card));
+  session.restore(prints, {}, static_cast<uint32_t>(millis()) * 2654435761u + 1u);
   answered = false;
   chosen = -1;
   typed.clear();

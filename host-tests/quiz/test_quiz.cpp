@@ -83,9 +83,94 @@ void testNames() {
   CHECK_EQ_STR(nameErrorText(NameError::Taken), "NAME TAKEN");
 }
 
+void testResumeUnanswered() {
+  const std::vector<uint64_t> p = {11, 22, 33};
+  Session s;
+  s.restore(p, {}, 7);
+  const int first = s.current().card;
+  const Progress saved = s.snapshot(p, false);
+  Session t;
+  t.restore(p, saved, 99);
+  CHECK(t.current().card == first);
+}
+
+void testResumeAfterAnswerSkipsIt() {
+  const std::vector<uint64_t> p = {11, 22, 33};
+  Session s;
+  s.restore(p, {}, 7);
+  const int first = s.current().card;
+  s.grade(true);  // promoted copy lands at the end: 3 cards < kPromoteGap
+  const Progress saved = s.snapshot(p, true);
+  Session t;
+  t.restore(p, saved, 99);
+  CHECK(t.current().card != first);
+  CHECK(saved.queue.back().first == p[static_cast<size_t>(first)] && saved.queue.back().second == Mode::Written);
+  CHECK(saved.answered == 1 && saved.right == 1);
+}
+
+void testEditedCardResets() {
+  Progress saved;
+  saved.learned = {11, 22};
+  const std::vector<uint64_t> edited = {11, 99};
+  Session t;
+  t.restore(edited, saved, 1);
+  CHECK(t.learned() == 1 && !t.finished());
+  CHECK(t.current().card == 1 && t.current().mode == Mode::Choice);
+  CHECK(learnedCount(edited, saved) == 1);
+}
+
+void testDeletedAndNewCards() {
+  Progress saved;
+  saved.learned = {11};
+  saved.queue = {{22, Mode::Written}, {33, Mode::Choice}};
+  const std::vector<uint64_t> now = {11, 22, 44};
+  Session t;
+  t.restore(now, saved, 1);
+  CHECK(t.current().card == 1 && t.current().mode == Mode::Written);
+  const Progress again = t.snapshot(now, false);
+  CHECK(again.queue.size() == 2 && again.queue[1].first == 44 && again.queue[1].second == Mode::Choice);
+}
+
+void testCompleteAndDuplicates() {
+  const std::vector<Card> cards = {{"a", "1"}, {"b", "2"}, {"a", "1"}};
+  CHECK(uniqueCards(cards).size() == 2);
+  Progress saved;
+  saved.learned = {fingerprint(cards[0]), fingerprint(cards[1])};
+  const std::vector<uint64_t> p = {fingerprint(cards[0]), fingerprint(cards[1])};
+  Session t;
+  t.restore(p, saved, 1);
+  CHECK(t.complete() && t.learned() == 2);
+}
+
+// v1's sweep, through restore: every seed finishes with every card learned.
+void testSessionsAlwaysFinish() {
+  const std::vector<uint64_t> p = {1, 2, 3, 4, 5, 6, 7, 8};
+  for (uint32_t seed = 1; seed < 200; ++seed) {
+    Session s;
+    s.restore(p, {}, seed);
+    int steps = 0;
+    uint32_t r = seed;
+    while (!s.finished() && steps < 10000) {
+      const Question& q = s.current();
+      if (q.mode == Mode::Choice) CHECK(q.optionCount == 4 && q.options[q.correctOption] == q.card);
+      r = r * 1103515245u + 12345u;
+      s.grade((r >> 16) % 3 != 0);
+      s.next();
+      ++steps;
+    }
+    CHECK(s.complete() && s.learned() == 8);
+  }
+}
+
 }  // namespace
 
 int main() {
+  testResumeUnanswered();
+  testResumeAfterAnswerSkipsIt();
+  testEditedCardResets();
+  testDeletedAndNewCards();
+  testCompleteAndDuplicates();
+  testSessionsAlwaysFinish();
   testParseAndSerialize();
   testTruncation();
   testFingerprint();

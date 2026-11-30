@@ -4,6 +4,8 @@
 
 #include <cctype>
 #include <cstring>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace quiz {
 namespace {
@@ -228,19 +230,79 @@ bool answersMatch(const std::string& typed, const std::string& expected) {
   return !a.empty() && a == foldAnswer(expected);
 }
 
-void Session::start(const int cardCount, const uint32_t seed) {
-  cardCount_ = cardCount;
+std::vector<int> uniqueCards(const std::vector<Card>& cards) {
+  std::vector<int> out;
+  out.reserve(cards.size());
+  std::unordered_set<uint64_t> seen;
+  seen.reserve(cards.size());
+  for (size_t i = 0; i < cards.size(); ++i) {
+    if (seen.insert(fingerprint(cards[i])).second) out.push_back(static_cast<int>(i));
+  }
+  return out;
+}
+
+int learnedCount(const std::vector<uint64_t>& prints, const Progress& saved) {
+  const std::unordered_set<uint64_t> learned(saved.learned.begin(), saved.learned.end());
+  int count = 0;
+  for (const uint64_t p : prints) count += learned.count(p) ? 1 : 0;
+  return count;
+}
+
+void Session::restore(const std::vector<uint64_t>& prints, const Progress& saved, const uint32_t seed) {
+  cardCount_ = static_cast<int>(prints.size());
   rng_ = seed ? seed : 1;
   pos_ = 0;
-  learned_ = answered_ = right_ = 0;
+  answered_ = saved.answered;
+  right_ = saved.right;
+  learnedCard_.assign(prints.size(), false);
   queue_.clear();
-  queue_.reserve(static_cast<size_t>(cardCount) * 3);
-  for (int i = 0; i < cardCount; ++i) queue_.push_back(Item{i, Mode::Choice});
-  for (size_t i = queue_.size(); i > 1; --i) {
-    const size_t j = random() % i;
-    std::swap(queue_[i - 1], queue_[j]);
+  queue_.reserve(prints.size() * 3);
+
+  std::unordered_map<uint64_t, int> index;
+  index.reserve(prints.size());
+  for (size_t i = 0; i < prints.size(); ++i) index.emplace(prints[i], static_cast<int>(i));
+
+  for (const uint64_t p : saved.learned) {
+    const auto it = index.find(p);
+    if (it != index.end()) learnedCard_[static_cast<size_t>(it->second)] = true;
   }
+  std::vector<bool> queued(prints.size(), false);
+  for (const auto& entry : saved.queue) {
+    const auto it = index.find(entry.first);
+    if (it == index.end() || learnedCard_[static_cast<size_t>(it->second)]) continue;
+    queue_.push_back(Item{it->second, entry.second});
+    queued[static_cast<size_t>(it->second)] = true;
+  }
+  const size_t freshFrom = queue_.size();
+  for (size_t i = 0; i < prints.size(); ++i) {
+    if (!learnedCard_[i] && !queued[i]) queue_.push_back(Item{static_cast<int>(i), Mode::Choice});
+  }
+  // A deck with nothing saved starts shuffled, as v1 did; cards joining a
+  // saved place keep deck order so the place itself does not move.
+  if (freshFrom == 0 && saved.learned.empty()) {
+    for (size_t i = queue_.size(); i > 1; --i) {
+      const size_t j = random() % i;
+      std::swap(queue_[i - 1], queue_[j]);
+    }
+  }
+  learned_ = 0;
+  for (const bool l : learnedCard_) learned_ += l ? 1 : 0;
   if (!finished()) buildQuestion();
+}
+
+Progress Session::snapshot(const std::vector<uint64_t>& prints, const bool answeredPending) const {
+  Progress out;
+  out.answered = answered_;
+  out.right = right_;
+  for (size_t i = 0; i < learnedCard_.size() && i < prints.size(); ++i) {
+    if (learnedCard_[i]) out.learned.push_back(prints[i]);
+  }
+  const size_t from = pos_ + (answeredPending && !finished() ? 1 : 0);
+  for (size_t i = from; i < queue_.size(); ++i) {
+    const Item& item = queue_[i];
+    out.queue.emplace_back(prints[static_cast<size_t>(item.card)], item.mode);
+  }
+  return out;
 }
 
 void Session::grade(const bool correct) {
@@ -254,7 +316,8 @@ void Session::grade(const bool correct) {
   ++right_;
   if (item.mode == Mode::Choice) {
     schedule(Item{item.card, Mode::Written}, kPromoteGap);
-  } else {
+  } else if (!learnedCard_[static_cast<size_t>(item.card)]) {
+    learnedCard_[static_cast<size_t>(item.card)] = true;
     ++learned_;
   }
 }

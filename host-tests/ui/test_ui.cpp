@@ -43,6 +43,7 @@
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
 #include "../../src/apps_local/quiz/QuizKeyboard.h"
+#include "../../src/apps_local/quiz/QuizScreens.h"
 #include "../../src/apps_local/readingstats/ReadingStatsScreens.h"
 #include "../../src/apps_local/readingstats/ReadingStatsTitles.h"
 #include "../../src/apps_local/rss/RssScreens.h"
@@ -18145,12 +18146,187 @@ void shiftedAccentPageGivesCapitals() {
   CHECK(!s.shifted);
 }
 
+template <typename Model>
+void renderQuiz(Rendered& out, const Model& model, void (*build)(toybox::Screen&, const Model&)) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  build(screen, model);
+}
+
+std::vector<int> quizReachable(Rendered& out) {
+  std::vector<int> found;
+  for (int y = 2; y < 800; y += 7) {
+    for (int x = 2; x < 480; x += 7) {
+      const fui::ActionEvent event = out.tap(x, y);
+      if (event.action == fui::NO_ACTION) continue;
+      bool seen = false;
+      for (const int a : found) seen = seen || a == static_cast<int>(event.action);
+      if (!seen) found.push_back(static_cast<int>(event.action));
+    }
+  }
+  return found;
+}
+
+bool quizCan(const std::vector<int>& actions, const int action) {
+  for (const int a : actions) {
+    if (a == action) return true;
+  }
+  return false;
+}
+
+void deckListOpensDecksAndPages() {
+  quizui::DeckListModel model;
+  model.rowCount = 3;
+  model.rows[0] = {"Capitals", "8/8"};
+  model.rows[1] = {"Dutch", "12/42"};
+  model.rows[2] = {"Fran\xc3\xa7" "ais", ""};
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildDeckList);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(!out.interactions.overflowed());
+  CHECK(quizCan(can, quizui::ActionOpenDeck) && quizCan(can, quizui::ActionNewDeck));
+  CHECK(!quizCan(can, quizui::ActionPage));
+  CHECK(drewText(out, "12/42") && drewText(out, "NEW DECK"));
+
+  model.pageCount = 2;
+  Rendered paged;
+  renderQuiz(paged, model, &quizui::buildDeckList);
+  CHECK(quizCan(quizReachable(paged), quizui::ActionPage));
+}
+
+void deckScreenOffersWhatTheDeckAllows() {
+  quizui::DeckModel empty;
+  empty.name = "Dutch";
+  Rendered a;
+  renderQuiz(a, empty, &quizui::buildDeck);
+  std::vector<int> can = quizReachable(a);
+  CHECK(drewText(a, "NO CARDS YET") && !quizCan(can, quizui::ActionStudy));
+  CHECK(quizCan(can, quizui::ActionCards) && quizCan(can, quizui::ActionRename) &&
+        quizCan(can, quizui::ActionDeleteDeck));
+
+  quizui::DeckModel going = empty;
+  going.total = 42;
+  going.learned = 12;
+  going.hasProgress = true;
+  Rendered b;
+  renderQuiz(b, going, &quizui::buildDeck);
+  CHECK(drewText(b, "CONTINUE") && drewText(b, "12 OF 42 LEARNED") && quizCan(quizReachable(b), quizui::ActionStudy));
+
+  quizui::DeckModel done = going;
+  done.learned = 42;
+  done.complete = true;
+  Rendered c;
+  renderQuiz(c, done, &quizui::buildDeck);
+  can = quizReachable(c);
+  CHECK(drewText(c, "ALL LEARNED") && quizCan(can, quizui::ActionRestart) && !quizCan(can, quizui::ActionStudy));
+
+  quizui::DeckModel locked = going;
+  locked.readOnly = true;
+  Rendered d;
+  renderQuiz(d, locked, &quizui::buildDeck);
+  can = quizReachable(d);
+  CHECK(drewText(d, "CAN'T EDIT") && !quizCan(can, quizui::ActionRename) && !quizCan(can, quizui::ActionDeleteDeck));
+}
+
+void cardListAddsUnlessReadOnly() {
+  quizui::CardListModel model;
+  model.title = "Dutch";
+  model.total = 2;
+  model.rowCount = 2;
+  model.rows[0] = {"\xc3\xa9\xc3\xa9n", "one"};
+  model.rows[1] = {"huis", "house"};
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildCardList);
+  std::vector<int> can = quizReachable(out);
+  CHECK(!out.interactions.overflowed());
+  CHECK(quizCan(can, quizui::ActionOpenCard) && quizCan(can, quizui::ActionAddCard));
+  model.readOnly = true;
+  Rendered locked;
+  renderQuiz(locked, model, &quizui::buildCardList);
+  can = quizReachable(locked);
+  CHECK(!quizCan(can, quizui::ActionAddCard) && !quizCan(can, quizui::ActionOpenCard));
+}
+
+void editorStaysAboveTheKeyboard() {
+  quizui::EditorModel model;
+  model.isNew = true;
+  model.term = "huis";
+  model.definition = "";
+  model.definitionMissing = true;
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildEditor);
+  std::vector<int> can = quizReachable(out);
+  CHECK(quizCan(can, quizui::ActionFocusTerm) && quizCan(can, quizui::ActionFocusDefinition) &&
+        quizCan(can, quizui::ActionSave) && !quizCan(can, quizui::ActionDeleteCard));
+  CHECK(drewText(out, "NEW CARD") && drewText(out, "REQUIRED"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+  for (const fui::Rect& f : out.target.fills) CHECK(f.bottom() <= model.keyboardTop);
+
+  model.isNew = false;
+  Rendered editing;
+  renderQuiz(editing, model, &quizui::buildEditor);
+  CHECK(drewText(editing, "EDIT CARD") && quizCan(quizReachable(editing), quizui::ActionDeleteCard));
+}
+
+void nameScreenSaysWhatIsWrong() {
+  quizui::NameModel model;
+  model.title = "NEW DECK";
+  model.name = "capitals";
+  model.error = "NAME TAKEN";
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildName);
+  CHECK(drewText(out, "NAME TAKEN") && drewText(out, "NEW DECK"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+}
+
+void confirmAsksAndOffersBothWays() {
+  quizui::ConfirmModel model;
+  model.question = "DELETE DUTCH? 2 CARDS";
+  model.confirmLabel = "DELETE";
+  Rendered out;
+  renderQuiz(out, model, &quizui::buildConfirm);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "DELETE DUTCH? 2 CARDS"));
+  CHECK(quizCan(can, quizui::ActionConfirm) && quizCan(can, quizui::ActionCancel));
+}
+
+void studyShowsTheSpellingAndGoesBackToTheDeck() {
+  quizui::QuizModel written;
+  written.view = quizui::View::Written;
+  written.prompt = "one";
+  written.answered = true;
+  written.correct = true;
+  written.showSpelling = true;
+  written.typed = "een";
+  written.answer = "\xc3\xa9\xc3\xa9n";
+  Rendered a;
+  renderQuiz(a, written, &quizui::buildQuiz);
+  CHECK(drewText(a, "CORRECT") && drewText(a, "\xc3\xa9\xc3\xa9n"));
+
+  quizui::QuizModel done;
+  done.view = quizui::View::Done;
+  done.total = 2;
+  Rendered b;
+  renderQuiz(b, done, &quizui::buildQuiz);
+  CHECK(drewText(b, "BACK TO DECK") && quizCan(quizReachable(b), quizui::ActionBackToDeck));
+}
+
 }  // namespace quiztest
 
 int main() {
   quiztest::accentPageTypesAndErasesAccents();
   quiztest::lettersPageHasTheAccentKeyBesideMode();
   quiztest::shiftedAccentPageGivesCapitals();
+  quiztest::deckListOpensDecksAndPages();
+  quiztest::deckScreenOffersWhatTheDeckAllows();
+  quiztest::cardListAddsUnlessReadOnly();
+  quiztest::editorStaysAboveTheKeyboard();
+  quiztest::nameScreenSaysWhatIsWrong();
+  quiztest::confirmAsksAndOffersBothWays();
+  quiztest::studyShowsTheSpellingAndGoesBackToTheDeck();
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
   weathertest::mainDrawsOnlyTheDaysItHas();

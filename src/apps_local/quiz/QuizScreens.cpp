@@ -119,10 +119,11 @@ void buildWritten(toybox::Screen& screen, const QuizModel& model) {
     footerButton(screen, "NEXT", ActionNext);
   }
 
-  if (model.answered && !model.correct) {
+  if (model.answered && (!model.correct || model.showSpelling)) {
     const fui::Rect answer = screen.takeBottom(kLineHeight, toybox::kGutter);
     screen.target().text(answer, model.answer, readingStyle(kLineHeight));
-    screen.target().text(screen.takeBottom(kLabelHeight, toybox::kGutter), "THE ANSWER", labelStyle());
+    screen.target().text(screen.takeBottom(kLabelHeight, toybox::kGutter),
+                         model.correct ? "SPELLED" : "THE ANSWER", labelStyle());
   }
 
   const fui::Rect field = screen.takeBottom(kFieldHeight, toybox::kGutter);
@@ -137,7 +138,7 @@ void buildWritten(toybox::Screen& screen, const QuizModel& model) {
 }
 
 void buildDone(toybox::Screen& screen, const QuizModel& model) {
-  footerButton(screen, "AGAIN", ActionAgain);
+  footerButton(screen, "BACK TO DECK", ActionBackToDeck);
   const fui::Rect body = screen.body();
 
   char headline[40];
@@ -169,6 +170,219 @@ void buildQuiz(toybox::Screen& screen, const QuizModel& model) {
       buildDone(screen, model);
       break;
   }
+}
+
+namespace {
+
+constexpr int16_t kMarkSize = 44;
+constexpr int kMaxMarks = 9;
+constexpr int16_t kCardRowHeight = 72;
+
+fui::ButtonProps controlButton(toybox::Screen& screen, const char* label, const fui::ActionId action,
+                               const int16_t value = 0) {
+  fui::ButtonProps button;
+  button.label = label;
+  button.action = action;
+  button.value = value;
+  button.text = toybox::buttonText(screen.theme());
+  return button;
+}
+
+void stackedButton(toybox::Screen& screen, const char* label, const fui::ActionId action) {
+  screen.button(controlButton(screen, label, action), screen.takeTop(toybox::kPillHeight, toybox::kGutter));
+}
+
+// Two buttons side by side across `band`, each registering the rect it draws.
+void buttonPair(toybox::Screen& screen, const fui::Rect& band, const fui::ButtonProps& left,
+                const fui::ButtonProps& right) {
+  const int16_t half = static_cast<int16_t>((band.width - toybox::kGutter) / 2);
+  screen.button(left, fui::makeRect(band.x, band.y, half, band.height));
+  screen.button(right, fui::makeRect(static_cast<int16_t>(band.right() - half), band.y, half, band.height));
+}
+
+// Numbered page marks, the shelf's way: the page you are on drawn as an
+// outline, the others as buttons that go straight to their page. Past
+// kMaxMarks, a back/forward pair around "page/count" instead.
+void pageMarks(toybox::Screen& screen, const int page, const int pageCount) {
+  if (pageCount <= 1) return;
+  const fui::Rect band = screen.takeBottom(kMarkSize, toybox::kGutter);
+  char label[12];
+  if (pageCount > kMaxMarks) {
+    const int16_t w = static_cast<int16_t>(kMarkSize * 2);
+    const int16_t x = static_cast<int16_t>(band.x + (band.width - w * 3) / 2);
+    if (page > 0) {
+      screen.button(controlButton(screen, "<", ActionPage, static_cast<int16_t>(page - 1)),
+                    fui::makeRect(x, band.y, w, band.height));
+    }
+    snprintf(label, sizeof(label), "%d/%d", page + 1, pageCount);
+    screen.target().text(fui::makeRect(static_cast<int16_t>(x + w), band.y, w, band.height), label,
+                         labelStyle(fui::TextAlign::Center));
+    if (page + 1 < pageCount) {
+      screen.button(controlButton(screen, ">", ActionPage, static_cast<int16_t>(page + 1)),
+                    fui::makeRect(static_cast<int16_t>(x + w * 2), band.y, w, band.height));
+    }
+    return;
+  }
+  const int16_t step = static_cast<int16_t>(kMarkSize + toybox::kGutter / 2);
+  int16_t x = static_cast<int16_t>(band.x + (band.width - (step * pageCount - toybox::kGutter / 2)) / 2);
+  for (int p = 0; p < pageCount; ++p, x = static_cast<int16_t>(x + step)) {
+    const fui::Rect mark = fui::makeRect(x, band.y, kMarkSize, kMarkSize);
+    snprintf(label, sizeof(label), "%d", p + 1);
+    if (p == page) {
+      outline(screen, mark, kBorder);
+      screen.target().text(inset(mark, 6), label, labelStyle(fui::TextAlign::Center));
+    } else {
+      screen.button(controlButton(screen, label, ActionPage, static_cast<int16_t>(p)), mark);
+    }
+  }
+}
+
+// A text field: an outlined box, heavier when it has the cursor, which is
+// drawn as a trailing underscore. Tapping it reports `action`.
+void textField(toybox::Screen& screen, const fui::Rect& box, const char* text, const bool focused,
+               const fui::ActionId action) {
+  outline(screen, box, focused ? toybox::kFrame : kBorder);
+  char shown[quiz::kMaxDefinitionBytes + 2];
+  snprintf(shown, sizeof(shown), focused ? "%s_" : "%s", text);
+  const fui::Rect inner = inset(box, 10);
+  screen.target().text(inner, shown, readingStyle(inner.height));
+  if (action != fui::NO_ACTION) screen.frame().hit(box, action);
+}
+
+// Ends the page above the keyboard.
+void reserveKeyboard(toybox::Screen& screen, const int16_t keyboardTop) {
+  if (keyboardTop <= 0) return;
+  const int16_t below = static_cast<int16_t>(screen.body().bottom() - keyboardTop);
+  if (below > 0) screen.takeBottom(below, toybox::kGutter);
+}
+
+void lineOfText(toybox::Screen& screen, const char* text, const fui::TextStyle& style, const int16_t height) {
+  screen.target().text(screen.takeTop(height, toybox::kGutter / 2), text, style);
+}
+
+}  // namespace
+
+void buildDeckList(toybox::Screen& screen, const DeckListModel& model) {
+  toyboxChrome(screen, "QUIZ");
+  screen.button(controlButton(screen, "NEW DECK", ActionNewDeck), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+  pageMarks(screen, model.page, model.pageCount);
+
+  fui::ListItem rows[kDeckRowsPerPage] = {};
+  const int count = model.rowCount < kDeckRowsPerPage ? model.rowCount : kDeckRowsPerPage;
+  for (int i = 0; i < count; ++i) {
+    rows[i].label = model.rows[i].name;
+    rows[i].value = model.rows[i].count;
+    rows[i].actionValue = static_cast<int16_t>(model.firstIndex + i);
+  }
+  fui::ListProps list;
+  list.items = rows;
+  list.count = static_cast<uint16_t>(count);
+  list.action = ActionOpenDeck;
+  screen.list(list);
+}
+
+void buildDeck(toybox::Screen& screen, const DeckModel& model) {
+  toyboxChrome(screen, "QUIZ");
+  lineOfText(screen, model.name, readingStyle(kLineHeight), kLineHeight);
+
+  if (model.total > 0) {
+    char line[40];
+    snprintf(line, sizeof(line), "%d OF %d LEARNED", model.learned, model.total);
+    lineOfText(screen, line, labelStyle(), kLabelHeight);
+    const fui::Rect bar = screen.takeTop(kBarHeight, toybox::kGutter * 2);
+    outline(screen, bar, 1);
+    const int16_t filled = static_cast<int16_t>(bar.width * model.learned / model.total);
+    if (filled > 0) {
+      screen.target().fill(fui::makeRect(bar.x, bar.y, filled, bar.height), fui::Paint::solid(fui::Color::Black));
+    }
+  }
+
+  if (model.total == 0) {
+    lineOfText(screen, "NO CARDS YET", labelStyle(), kLabelHeight);
+  } else if (model.complete) {
+    lineOfText(screen, "ALL LEARNED", labelStyle(), kLabelHeight);
+    char summary[64];
+    snprintf(summary, sizeof(summary), "%d answers, %d right", model.answered, model.right);
+    lineOfText(screen, summary, readingStyle(kLineHeight), kLineHeight);
+    stackedButton(screen, "RESTART", ActionRestart);
+  } else {
+    stackedButton(screen, model.hasProgress ? "CONTINUE" : "STUDY", ActionStudy);
+  }
+  stackedButton(screen, "CARDS", ActionCards);
+  if (model.readOnly) {
+    lineOfText(screen, "CAN'T EDIT: TOO LARGE TO EDIT HERE", labelStyle(), kLabelHeight);
+    return;
+  }
+  stackedButton(screen, "RENAME", ActionRename);
+  stackedButton(screen, "DELETE DECK", ActionDeleteDeck);
+}
+
+void buildCardList(toybox::Screen& screen, const CardListModel& model) {
+  toyboxChrome(screen, "CARDS");
+  lineOfText(screen, model.title, readingStyle(kLineHeight), kLineHeight);
+  char count[24];
+  snprintf(count, sizeof(count), "%d CARDS", model.total);
+  lineOfText(screen, model.readOnly ? "TOO LARGE TO EDIT HERE" : count, labelStyle(), kLabelHeight);
+
+  if (!model.readOnly) {
+    screen.button(controlButton(screen, "ADD CARD", ActionAddCard),
+                  screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+  }
+  pageMarks(screen, model.page, model.pageCount);
+
+  if (model.rowCount == 0) {
+    lineOfText(screen, "NO CARDS YET", labelStyle(), kLabelHeight);
+    return;
+  }
+  fui::ListItem rows[kCardRowsPerPage] = {};
+  const int count2 = model.rowCount < kCardRowsPerPage ? model.rowCount : kCardRowsPerPage;
+  for (int i = 0; i < count2; ++i) {
+    rows[i].label = model.rows[i].term;
+    rows[i].subtitle = model.rows[i].definition;
+    rows[i].actionValue = static_cast<int16_t>(model.firstIndex + i);
+  }
+  fui::ListProps list;
+  list.items = rows;
+  list.count = static_cast<uint16_t>(count2);
+  list.action = model.readOnly ? fui::NO_ACTION : static_cast<fui::ActionId>(ActionOpenCard);
+  list.rowHeight = kCardRowHeight;
+  screen.list(list);
+}
+
+void buildEditor(toybox::Screen& screen, const EditorModel& model) {
+  toyboxChrome(screen, model.isNew ? "NEW CARD" : "EDIT CARD");
+  reserveKeyboard(screen, model.keyboardTop);
+
+  const fui::Rect buttons = screen.takeBottom(toybox::kPillHeight, toybox::kGutter);
+  if (model.isNew) {
+    screen.button(controlButton(screen, "SAVE", ActionSave), buttons);
+  } else {
+    buttonPair(screen, buttons, controlButton(screen, "SAVE", ActionSave),
+               controlButton(screen, "DELETE", ActionDeleteCard));
+  }
+
+  lineOfText(screen, model.termMissing ? "TERM REQUIRED" : "TERM", labelStyle(), kLabelHeight);
+  textField(screen, screen.takeTop(kFieldHeight, toybox::kGutter), model.term, model.focus == 0, ActionFocusTerm);
+  lineOfText(screen, model.definitionMissing ? "DEFINITION REQUIRED" : "DEFINITION", labelStyle(), kLabelHeight);
+  textField(screen, screen.body(), model.definition, model.focus == 1, ActionFocusDefinition);
+}
+
+void buildName(toybox::Screen& screen, const NameModel& model) {
+  toyboxChrome(screen, model.title);
+  reserveKeyboard(screen, model.keyboardTop);
+  lineOfText(screen, "NAME", labelStyle(), kLabelHeight);
+  textField(screen, screen.takeTop(kFieldHeight, toybox::kGutter), model.name, true, fui::NO_ACTION);
+  if (model.error && model.error[0]) lineOfText(screen, model.error, labelStyle(), kLabelHeight);
+}
+
+void buildConfirm(toybox::Screen& screen, const ConfirmModel& model) {
+  toyboxChrome(screen, "QUIZ");
+  buttonPair(screen, screen.takeBottom(toybox::kPillHeight, toybox::kGutter),
+             controlButton(screen, "CANCEL", ActionCancel), controlButton(screen, model.confirmLabel, ActionConfirm));
+  const fui::Rect body = screen.body();
+  const int16_t top = static_cast<int16_t>(body.y + body.height / 3);
+  screen.target().text(fui::makeRect(body.x, top, body.width, kLineHeight * 3), model.question,
+                       readingStyle(kLineHeight * 3, fui::TextAlign::Center));
 }
 
 }  // namespace quizui

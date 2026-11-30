@@ -148,7 +148,7 @@ void QuizActivity::loop() {
     case quizui::ActionNext:
       advance();
       break;
-    case quizui::ActionAgain:
+    case quizui::ActionBackToDeck:
       restart();
       requestUpdate();
       break;

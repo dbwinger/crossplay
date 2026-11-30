@@ -55,8 +55,37 @@ bool parseFingerprintHex(const std::string& hex, uint64_t& out);
 // The deck used when the card holds none of its own.
 std::vector<Card> sampleDeck();
 
-// Case, spacing and punctuation do not count against a typed answer.
+constexpr size_t kMaxTermBytes = 64;
+constexpr size_t kMaxDefinitionBytes = 200;
+constexpr size_t kMaxNameBytes = 32;
+
+// Letters and digits only, lowercased, accents folded to the base letter
+// (é -> e), with œ -> oe, æ -> ae and ß -> ss.
+std::string foldAnswer(const std::string& s);
+
+// Case, spacing, punctuation and accents do not count against a typed answer.
 bool answersMatch(const std::string& typed, const std::string& expected);
+
+// The answer matched only because accents were folded, so the screen should
+// show the right spelling under the verdict.
+bool accentsDiffer(const std::string& typed, const std::string& expected);
+
+// Appends `utf8` unless the result would exceed `maxBytes`; false and
+// unchanged when it would.
+bool appendLimited(std::string& text, const char* utf8, size_t maxBytes);
+
+// Removes the last whole UTF-8 character.
+void eraseLastChar(std::string& text);
+
+enum class NameError : uint8_t { None, Empty, TooLong, BadChar, LeadingDot, BadEnding, Taken };
+
+// Checks a typed deck name (trimmed first) against what an SD card can store
+// and against `existing` names, ASCII case folded. `current` is the deck being
+// renamed, which does not count as taken by itself.
+NameError validateDeckName(const std::string& name, const std::vector<std::string>& existing,
+                           const std::string& current = "");
+const char* nameErrorText(NameError error);
+std::string trimName(const std::string& name);
 
 struct Question {
   int card = -1;

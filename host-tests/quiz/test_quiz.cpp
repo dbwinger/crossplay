@@ -51,12 +51,47 @@ void testFingerprint() {
   CHECK(!parseFingerprintHex("xyz", back));
 }
 
+void testAccentGrading() {
+  CHECK(answersMatch("een", "één") && answersMatch("èèn", "één") && answersMatch("ÉÉN", "één"));
+  CHECK(answersMatch("coeur", "cœur") && answersMatch("strasse", "straße"));
+  CHECK(!answersMatch("eens", "één") && !answersMatch("", "één"));
+  CHECK(accentsDiffer("een", "één") && !accentsDiffer("één", "één") && !accentsDiffer("Één!", "één"));
+}
+
+void testUtf8Editing() {
+  std::string t = "caf";
+  CHECK(appendLimited(t, "é", 64));
+  CHECK_EQ_STR(t, "café");
+  eraseLastChar(t);
+  CHECK_EQ_STR(t, "caf");
+  std::string full(63, 'a');
+  CHECK(!appendLimited(full, "é", 64) && full.size() == 63);
+  CHECK(appendLimited(full, "b", 64) && full.size() == 64);
+}
+
+void testNames() {
+  const std::vector<std::string> have = {"Spanish", "Bio 101"};
+  CHECK(validateDeckName("Dutch", have) == NameError::None);
+  CHECK(validateDeckName("  ", have) == NameError::Empty);
+  CHECK(validateDeckName("spanish", have) == NameError::Taken);
+  CHECK(validateDeckName("Spanish", have, "Spanish") == NameError::None);
+  CHECK(validateDeckName("a/b", have) == NameError::BadChar);
+  CHECK(validateDeckName(".hidden", have) == NameError::LeadingDot);
+  CHECK(validateDeckName("name.", have) == NameError::BadEnding);
+  CHECK(validateDeckName(std::string(33, 'x'), have) == NameError::TooLong);
+  CHECK(validateDeckName("Français", have) == NameError::None);
+  CHECK_EQ_STR(nameErrorText(NameError::Taken), "NAME TAKEN");
+}
+
 }  // namespace
 
 int main() {
   testParseAndSerialize();
   testTruncation();
   testFingerprint();
+  testAccentGrading();
+  testUtf8Editing();
+  testNames();
   std::printf("%d checks, %d failed\n", checksRun, checksFailed);
   return checksFailed == 0 ? 0 : 1;
 }

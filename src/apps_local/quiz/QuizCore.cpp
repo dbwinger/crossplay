@@ -1,6 +1,9 @@
 #include "QuizCore.h"
 
+#include <Utf8.h>
+
 #include <cctype>
+#include <cstring>
 
 namespace quiz {
 namespace {
@@ -11,23 +14,131 @@ std::string trimmed(const std::string& s, size_t begin, size_t end) {
   return s.substr(begin, end - begin);
 }
 
-// Lowercase letters and digits only. Bytes above ASCII pass through untouched,
-// so an accented letter still has to be typed as itself.
-std::string folded(const std::string& s) {
+// Lowercase for the accented capitals the accent page can type.
+uint32_t lowerAccented(const uint32_t cp) {
+  if (cp >= 0xC0 && cp <= 0xDE && cp != 0xD7) return cp + 0x20;
+  if (cp == 0x152) return 0x153;  // Œ
+  if (cp == 0x178) return 0xFF;   // Ÿ
+  return cp;
+}
+
+// Letters and digits, lowercased, accents kept. What a typed answer has to
+// equal for its accents to count as right.
+std::string foldKeepingAccents(const std::string& s) {
   std::string out;
   out.reserve(s.size());
-  for (const char c : s) {
-    const auto u = static_cast<unsigned char>(c);
-    if (u >= 0x80) {
-      out += c;
-    } else if (std::isalnum(u)) {
-      out += static_cast<char>(std::tolower(u));
+  const auto* p = reinterpret_cast<const unsigned char*>(s.c_str());
+  while (*p) {
+    const uint32_t cp = utf8NextCodepoint(&p);
+    if (cp < 0x80) {
+      if (std::isalnum(static_cast<int>(cp))) out += static_cast<char>(std::tolower(static_cast<int>(cp)));
+    } else {
+      utf8AppendCodepoint(lowerAccented(cp), out);
     }
   }
   return out;
 }
 
+bool isNameSpace(const char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+std::string asciiLower(std::string s) {
+  for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
 }  // namespace
+
+std::string foldAnswer(const std::string& s) {
+  std::string out;
+  out.reserve(s.size());
+  const auto* p = reinterpret_cast<const unsigned char*>(s.c_str());
+  while (*p) {
+    uint32_t cp = utf8NextCodepoint(&p);
+    switch (cp) {
+      case 0x152:
+      case 0x153:
+        out += "oe";
+        continue;
+      case 0xC6:
+      case 0xE6:
+        out += "ae";
+        continue;
+      case 0xDF:
+        out += "ss";
+        continue;
+      default:
+        break;
+    }
+    if (cp >= 0x80) {
+      const uint32_t base = utf8DecomposedBase(cp);
+      if (base != 0) cp = base;
+    }
+    if (cp < 0x80) {
+      if (std::isalnum(static_cast<int>(cp))) out += static_cast<char>(std::tolower(static_cast<int>(cp)));
+    } else {
+      utf8AppendCodepoint(cp, out);
+    }
+  }
+  return out;
+}
+
+bool accentsDiffer(const std::string& typed, const std::string& expected) {
+  return answersMatch(typed, expected) && foldKeepingAccents(typed) != foldKeepingAccents(expected);
+}
+
+bool appendLimited(std::string& text, const char* utf8, const size_t maxBytes) {
+  const size_t add = std::strlen(utf8);
+  if (text.size() + add > maxBytes) return false;
+  text += utf8;
+  return true;
+}
+
+void eraseLastChar(std::string& text) { utf8RemoveLastChar(text); }
+
+std::string trimName(const std::string& name) {
+  size_t begin = 0;
+  size_t end = name.size();
+  while (begin < end && isNameSpace(name[begin])) ++begin;
+  while (end > begin && isNameSpace(name[end - 1])) --end;
+  return name.substr(begin, end - begin);
+}
+
+NameError validateDeckName(const std::string& name, const std::vector<std::string>& existing,
+                           const std::string& current) {
+  const std::string n = trimName(name);
+  if (n.empty()) return NameError::Empty;
+  if (n.size() > kMaxNameBytes) return NameError::TooLong;
+  if (n.find_first_of("/\\:*?\"<>|") != std::string::npos) return NameError::BadChar;
+  if (n.front() == '.') return NameError::LeadingDot;
+  if (n.back() == '.') return NameError::BadEnding;
+  const std::string folded = asciiLower(n);
+  const std::string self = asciiLower(current);
+  for (const std::string& other : existing) {
+    const std::string o = asciiLower(other);
+    if (o == folded && o != self) return NameError::Taken;
+  }
+  return NameError::None;
+}
+
+const char* nameErrorText(const NameError error) {
+  switch (error) {
+    case NameError::None:
+      return "";
+    case NameError::Empty:
+      return "NAME REQUIRED";
+    case NameError::TooLong:
+      return "NAME TOO LONG";
+    case NameError::BadChar:
+      return "NAME CAN'T USE / \\ : * ? \" < > |";
+    case NameError::LeadingDot:
+      return "NAME CAN'T START WITH .";
+    case NameError::BadEnding:
+      return "NAME CAN'T END WITH . OR SPACE";
+    case NameError::Taken:
+      return "NAME TAKEN";
+  }
+  return "";
+}
 
 ParsedDeck parseDeck(const std::string& text) {
   ParsedDeck deck;
@@ -113,8 +224,8 @@ std::vector<Card> sampleDeck() {
 }
 
 bool answersMatch(const std::string& typed, const std::string& expected) {
-  const std::string a = folded(typed);
-  return !a.empty() && a == folded(expected);
+  const std::string a = foldAnswer(typed);
+  return !a.empty() && a == foldAnswer(expected);
 }
 
 void Session::start(const int cardCount, const uint32_t seed) {

@@ -1,16 +1,17 @@
 #pragma once
 
-// QUIZ: named decks of cards, each studied Knowt-style (multiple choice, then
-// a typed answer, until every card is learned) with its place saved, and
-// cards added, edited and deleted on the device.
+// LEARN: named decks of cards, studied Knowt-style in rounds (multiple choice,
+// written, true or false, flip cards) until each card is learned, with the
+// place and each deck's settings saved, and cards added, edited and deleted on
+// the device.
 //
-// Decks are /quiz/<name>.tsv, one "term<TAB>definition" per line, which is
-// what Quizlet and Knowt export. QuizStore has the files; the design is
-// docs/superpowers/specs/2026-11-29-quiz-v2-decks-design.md.
+// Decks are /learn/<name>.tsv, one "term<TAB>definition" per line, which is
+// what Quizlet and Knowt export. LearnStore has the files; the design is
+// docs/superpowers/specs/2026-12-01-learn-v3-design.md.
 //
-// The three-way split every app here uses: QuizCore is the rules, QuizScreens
-// lays out, QuizKeyboard is the keyboard's pages, and this file keeps what
-// needs hardware: the card, input and panel.
+// The split every app here uses: LearnCore is the rules, LearnScreens lays
+// out, LearnKeyboard is the keyboard's pages, and this file keeps what needs
+// hardware: the card, input and panel.
 
 #include <memory>
 #include <string>
@@ -19,14 +20,14 @@
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxKeyboard.h"
 #include "../ui/ToyboxScreen.h"
-#include "QuizCore.h"
-#include "QuizKeyboard.h"
-#include "QuizStore.h"
+#include "LearnCore.h"
+#include "LearnKeyboard.h"
+#include "LearnStore.h"
 
-class QuizActivity final : public Activity {
+class LearnActivity final : public Activity {
  public:
-  QuizActivity(GfxRenderer& renderer, MappedInputManager& mappedInput) : Activity("Quiz", renderer, mappedInput) {}
-  ~QuizActivity() override = default;
+  LearnActivity(GfxRenderer& renderer, MappedInputManager& mappedInput) : Activity("Learn", renderer, mappedInput) {}
+  ~LearnActivity() override = default;
 
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
@@ -41,7 +42,7 @@ class QuizActivity final : public Activity {
   bool handleHomeGesture() override;
 
  private:
-  enum class View : uint8_t { DeckList, Deck, Study, Cards, Editor, Name, Confirm };
+  enum class View : uint8_t { DeckList, Deck, Settings, Study, Cards, Editor, Name, Confirm };
   enum class Pending : uint8_t { None, DeleteDeck, DeleteCard, DiscardEdit, DiscardName };
 
   // --- Decks ------------------------------------------------------------
@@ -56,13 +57,26 @@ class QuizActivity final : public Activity {
   void submitName();
   void deleteDeckConfirmed();
 
+  // --- Settings ---------------------------------------------------------
+  void changeSetting(int id);
+  void stepGoal(int step);
+  void settingsChanged(bool goalLowered);
+
   // --- Studying ---------------------------------------------------------
   void startStudy();
   void saveStudy();
+  void resetQuestion();
   void choose(int option);
+  void answerTrueFalse(bool saysTrue);
+  void flip();
+  void selfGrade(bool gotIt);
   void submitTyped();
+  void overrideMiss();
   void advance();
-  const quiz::Card& studyCard(int studyIndex) const;
+  void nextRound();
+  void leaveStudy();
+  void peek(int option);
+  void closePeek();
 
   // --- Cards ------------------------------------------------------------
   void openEditor(int index);
@@ -87,19 +101,29 @@ class QuizActivity final : public Activity {
   std::vector<std::string> deckCounts;  // "learned/total" per deck, "" until computed
   bool countsDirty = false;             // the visible page's counts still to read, in loop()
   int deckPage = 0;
+  const char* deckNotice = "";
 
   std::string deckName;
-  quizstore::LoadedDeck deck;
-  quiz::Progress progress;
+  learnstore::LoadedDeck deck;
+  learn::Settings settings;
+  bool settingsRefused = false;
+  learn::Progress progress;
   bool hasProgress = false;
   std::vector<int> studyCards;   // deck indices of the unique cards
   std::vector<uint64_t> prints;  // their fingerprints
 
-  quiz::Session session;
+  learn::Study study;
   bool answered = false;
   bool lastCorrect = false;
   bool showSpelling = false;
+  bool flipped = false;
+  // A wrong written answer with re-type on: retypeNext until RE-TYPE is
+  // tapped (so I WAS RIGHT can come first), then retyping until it matches.
+  bool retypeNext = false;
+  bool retyping = false;
   int chosen = -1;
+  // A multiple-choice answer held down and shown whole; -1 when none is.
+  int peekOption = -1;
   std::string typed;
 
   int cardsPage = 0;
@@ -124,7 +148,7 @@ class QuizActivity final : public Activity {
   std::string confirmQuestion;
   const char* confirmLabel = "";
 
-  quizkb::KeyboardState kb;
+  learnkb::KeyboardState kb;
   toybox::Interactions interactions;
   bool interactionsReady = false;
   toybox::SearchKeyboardTable keyboardTable;

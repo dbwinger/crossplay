@@ -75,9 +75,9 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/player/PlayerAvatar.cpp \
   ../../src/apps_local/player/PlayerName.cpp \
   ../../src/apps_local/player/PlayerScreen.cpp \
-  ../../src/apps_local/quiz/QuizCore.cpp \
-  ../../src/apps_local/quiz/QuizKeyboard.cpp \
-  ../../src/apps_local/quiz/QuizScreens.cpp \
+  ../../src/apps_local/learn/LearnCore.cpp \
+  ../../src/apps_local/learn/LearnKeyboard.cpp \
+  ../../src/apps_local/learn/LearnScreens.cpp \
   ../../lib/Utf8/Utf8.cpp \
   ../../src/apps_local/study/StudyScreens.cpp \
   ../../src/apps_local/sudoku/SudokuCore.cpp \

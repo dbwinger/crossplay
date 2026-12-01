@@ -33,7 +33,7 @@
 #include "notes/NotesActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
-#include "quiz/QuizActivity.h"
+#include "learn/LearnActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
@@ -102,9 +102,8 @@ constexpr shelf::Item kApps[] = {
     {"WEATHER", &icon_weather_32, &WeatherActivity::create},
     // Card #762. Appended, for the same reason RSS was.
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
-    // Prototype. The icon is borrowed from Forehead's science category until
-    // Quiz gets a mark of its own in tools_local/toybox/icons.txt.
-    {"QUIZ", &icon_cat_science_32, &QuizActivity::create},
+    // Knowt-style flashcards (docs/apps/learn.md). Appended, like RSS.
+    {"LEARN", &icon_learn_32, &LearnActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

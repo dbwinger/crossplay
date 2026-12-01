@@ -71,6 +71,13 @@ constexpr int kReadingBoldSmallFontId = 0x70B0'000B;
 constexpr int kHugeFontId = 0x70B0'000C;
 constexpr int kLargeFontId = 0x70B0'000D;
 
+// LEARN's card face: Noto Serif with every accent Dutch and French cards use,
+// at four sizes so a card's text takes the largest that holds it.
+constexpr int kCardSerif12FontId = 0x70B0'000E;
+constexpr int kCardSerif16FontId = 0x70B0'000F;
+constexpr int kCardSerif22FontId = 0x70B0'0010;
+constexpr int kCardSerif32FontId = 0x70B0'0011;
+
 // Call from an activity's onEnter() before drawing. Idempotent and cheap.
 void ensureFonts(GfxRenderer& renderer);
 

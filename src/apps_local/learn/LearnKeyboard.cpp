@@ -1,10 +1,10 @@
-#include "QuizKeyboard.h"
+#include "LearnKeyboard.h"
 
-#include "QuizCore.h"
+#include "LearnCore.h"
 
 namespace fui = freeink::ui;
 
-namespace quizkb {
+namespace learnkb {
 namespace {
 
 // Width units as the SDK counts them: a letter is 2, a wide control 3.
@@ -103,15 +103,15 @@ KeyResult applyKey(KeyboardState& s, std::string& text, const int value, const s
       return KeyResult::Submit;
     case fui::QWERTY_KEY_BACKSPACE:
       if (text.empty()) return KeyResult::Ignored;
-      quiz::eraseLastChar(text);
+      learn::eraseLastChar(text);
       return KeyResult::Edited;
     default:
       break;
   }
   const char* out = fui::keyboardOutputFor(layoutFor(s), static_cast<int16_t>(value));
-  if (!out || !quiz::appendLimited(text, out, maxBytes)) return KeyResult::Ignored;
+  if (!out || !learn::appendLimited(text, out, maxBytes)) return KeyResult::Ignored;
   if (s.shifted && s.page != Page::Symbols) s.shifted = false;
   return KeyResult::Edited;
 }
 
-}  // namespace quizkb
+}  // namespace learnkb

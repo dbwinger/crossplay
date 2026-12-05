@@ -437,12 +437,18 @@ void testFallbackCountsWhatWasAsked() {
 }
 
 void testStrictIgnoresTypographicPunctuation() {
-  CHECK(strictMatch("c'est", "c\xe2\x80\x99" "est"));       // curly apostrophe
+  CHECK(strictMatch("c'est",
+                    "c\xe2\x80\x99"
+                    "est"));                                     // curly apostrophe
   CHECK(strictMatch("\"oui\"", "\xe2\x80\x9coui\xe2\x80\x9d"));  // curly quotes
-  CHECK(strictMatch("a - b", "a \xe2\x80\x93 b"));          // en dash
-  CHECK(strictMatch("ca va", "ca\xc2\xa0va"));               // no-break space
-  CHECK(strictMatch("strasse", "stra\xc3\x9f" "e"));         // ß
-  CHECK(!strictMatch("cest", "c\xe2\x80\x99" "est"));
+  CHECK(strictMatch("a - b", "a \xe2\x80\x93 b"));               // en dash
+  CHECK(strictMatch("ca va", "ca\xc2\xa0va"));                   // no-break space
+  CHECK(strictMatch("strasse",
+                    "stra\xc3\x9f"
+                    "e"));  // ß
+  CHECK(!strictMatch("cest",
+                     "c\xe2\x80\x99"
+                     "est"));
 }
 
 void testSymbolOnlyAnswersCanBeTyped() {
@@ -514,10 +520,16 @@ void testChoiceKeepsAccents() {
 
 // Final review: imported text the keyboard cannot type must still be matchable.
 void testTypedAnswersIgnoreUntypeablePunctuation() {
-  CHECK(answersMatch("l'eau", "l\xe2\x80\x99" "eau"));               // curly apostrophe
-  CHECK(answersMatch("ca va", "\xc3\xa7" "a\xc2\xa0va"));            // no-break space
-  CHECK(answersMatch("oui", "\xc2\xab oui \xc2\xbb"));               // guillemets
-  CHECK(answersMatch("een", "e\xcc\x81" "e\xcc\x81n"));              // NFD één
+  CHECK(answersMatch("l'eau",
+                     "l\xe2\x80\x99"
+                     "eau"));  // curly apostrophe
+  CHECK(answersMatch("ca va",
+                     "\xc3\xa7"
+                     "a\xc2\xa0va"));                   // no-break space
+  CHECK(answersMatch("oui", "\xc2\xab oui \xc2\xbb"));  // guillemets
+  CHECK(answersMatch("een",
+                     "e\xcc\x81"
+                     "e\xcc\x81n"));  // NFD één
   CHECK(typedLimit(std::string(100, 'x')) >= 100);
   CHECK(typedLimit("kort") == kMaxTermBytes);
 }
@@ -526,7 +538,6 @@ void testByteOrderMarkIsDropped() {
   const ParsedDeck d = parseDeck("\xef\xbb\xbftermA\tdef\n");
   CHECK(d.cards.size() == 1 && d.cards[0].term == "termA");
 }
-
 
 // --- Settings, grading, mastery (v3) ---------------------------------------------
 
@@ -667,7 +678,64 @@ void testFolderPlan() {
 
 }  // namespace
 
+void testKeyCommand() {
+  using hwkb::Key;
+  using hwkb::Press;
+  const Press esc{Key::Escape, 0};
+  const Press enter{Key::Enter, 0};
+  const Press bs{Key::Backspace, 0};
+  const Press tab{Key::Tab, 0};
+  const Press other{Key::Other, 0};
+  const Press right{Key::Right, 0};
+  auto ch = [](char c) { return Press{Key::Char, c}; };
+  auto is = [](KeyCommand c, KeyIntent i, int v = 0) { return c.intent == i && c.value == v; };
+  // Escape is Back everywhere.
+  for (KeyScreen s : {KeyScreen::Text, KeyScreen::Choice, KeyScreen::TrueFalse, KeyScreen::FlipFront,
+                      KeyScreen::FlipBack, KeyScreen::Answered, KeyScreen::Browse}) {
+    CHECK(is(keyCommand(s, esc, 4, true), KeyIntent::Back));
+  }
+  // Text fields.
+  CHECK(is(keyCommand(KeyScreen::Text, ch('a'), 0, true), KeyIntent::Type, 'a'));
+  CHECK(is(keyCommand(KeyScreen::Text, ch(' '), 0, true), KeyIntent::Type, ' '));
+  // Until a keyboard has typed a letter, a Space is a page turner's, not typing.
+  CHECK(is(keyCommand(KeyScreen::Text, ch(' '), 0, false), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Text, ch('a'), 0, false), KeyIntent::Type, 'a'));
+  CHECK(is(keyCommand(KeyScreen::FlipFront, ch(' '), 0, false), KeyIntent::Flip));
+  CHECK(is(keyCommand(KeyScreen::Text, bs, 0, true), KeyIntent::Erase));
+  CHECK(is(keyCommand(KeyScreen::Text, enter, 0, true), KeyIntent::Submit));
+  CHECK(is(keyCommand(KeyScreen::Text, tab, 0, true), KeyIntent::NextField));
+  CHECK(is(keyCommand(KeyScreen::Text, other, 0, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Text, right, 0, true), KeyIntent::None));
+  // Multiple choice: 1..optionCount.
+  CHECK(is(keyCommand(KeyScreen::Choice, ch('1'), 4, true), KeyIntent::Pick, 0));
+  CHECK(is(keyCommand(KeyScreen::Choice, ch('4'), 4, true), KeyIntent::Pick, 3));
+  CHECK(is(keyCommand(KeyScreen::Choice, ch('4'), 3, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Choice, ch('0'), 4, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Choice, enter, 4, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Choice, ch(' '), 4, true), KeyIntent::None));
+  // True or false.
+  CHECK(is(keyCommand(KeyScreen::TrueFalse, ch('t'), 0, true), KeyIntent::True));
+  CHECK(is(keyCommand(KeyScreen::TrueFalse, ch('T'), 0, true), KeyIntent::True));
+  CHECK(is(keyCommand(KeyScreen::TrueFalse, ch('f'), 0, true), KeyIntent::False));
+  CHECK(is(keyCommand(KeyScreen::TrueFalse, ch('F'), 0, true), KeyIntent::False));
+  CHECK(is(keyCommand(KeyScreen::TrueFalse, ch('1'), 0, true), KeyIntent::None));
+  // Flip cards.
+  CHECK(is(keyCommand(KeyScreen::FlipFront, ch(' '), 0, true), KeyIntent::Flip));
+  CHECK(is(keyCommand(KeyScreen::FlipFront, enter, 0, true), KeyIntent::Flip));
+  CHECK(is(keyCommand(KeyScreen::FlipFront, ch('1'), 0, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::FlipBack, ch('1'), 0, true), KeyIntent::GotIt));
+  CHECK(is(keyCommand(KeyScreen::FlipBack, ch('2'), 0, true), KeyIntent::StillLearning));
+  CHECK(is(keyCommand(KeyScreen::FlipBack, ch(' '), 0, true), KeyIntent::None));
+  // A verdict or the recap: Enter is Next.
+  CHECK(is(keyCommand(KeyScreen::Answered, enter, 0, true), KeyIntent::Confirm));
+  CHECK(is(keyCommand(KeyScreen::Answered, ch('1'), 0, true), KeyIntent::None));
+  // Lists and menus take only Escape.
+  CHECK(is(keyCommand(KeyScreen::Browse, ch('a'), 0, true), KeyIntent::None));
+  CHECK(is(keyCommand(KeyScreen::Browse, enter, 0, true), KeyIntent::None));
+}
+
 int main() {
+  testKeyCommand();
   testFolderPlan();
   testSettingsDefaults();
   testLastTypeCannotBeTurnedOff();

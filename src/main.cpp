@@ -405,6 +405,8 @@ bool deliver(const bleturner::Action action) {
   return false;
 }
 
+bool type(const bleturner::TypedKey& key) { return activityManager.typeKey(key); }
+
 bool yieldForRadio() { return true; }        // the reader keeps no parser alive between pages
 bool fileTransferActive() { return false; }  // file transfer is a screen of its own: the radio is off there
 void restartIntoBook() { silentRestartToReader(); }
@@ -428,8 +430,9 @@ void log(const bool error, const char* format, va_list args) {
 #endif
 }
 
-const bleturner::Host host{heap,          releaseCaches, deliver, yieldForRadio, fileTransferActive, restartIntoBook,
-                           holdFullSpeed, log,           nullptr};
+const bleturner::Host host{
+    heap,          releaseCaches, deliver, type, yieldForRadio, fileTransferActive, restartIntoBook,
+    holdFullSpeed, log,           nullptr};
 }  // namespace pageturner
 
 constexpr char SLEEP_FRAME_FILE[] = "/.crosspoint/sleep_frame.bin";
@@ -1299,11 +1302,14 @@ void loop() {
   // Home counts only for builds whose radio may start there (the S3 profile, RadioPolicy.h).
   const bool homeShown = activityManager.isForegroundHomeShown();
   const bool remoteContext = activityManager.isRemoteReaderContext();
+  const bool typingShown = activityManager.isForegroundTypingShown();
   scene.where = remoteContext ? bleturner::Where::Reader
+                : typingShown ? bleturner::Where::Typing
                 : homeShown   ? bleturner::Where::Home
                               : bleturner::Where::Elsewhere;
   scene.visit = activityManager.visit();
-  scene.pageShown = homeShown || remoteContext;
+  scene.pageShown = homeShown || remoteContext || typingShown;
+  scene.localKey = gpio.wasAnyReleased() || gpio.wasTouchActivity();
   scene.storageBusy = activityManager.requiresExclusiveStorageLoop();
   scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL;
   const bool remoteActed = bleturner::tick(scene);

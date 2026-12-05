@@ -4,7 +4,8 @@
 #
 #   host-tests/learn/run.sh
 #
-# Only the standard library and lib/Utf8 are on the include path, so the rules
+# Only the standard library and lib/Utf8 are on the include path (the shared
+# HwKeyboard.h is freestanding too), so the rules
 # cannot quietly start depending on the card or the renderer.
 set -e
 cd "$(dirname "$0")"
@@ -16,5 +17,6 @@ mkdir -p "$BUILD_DIR"
   -I../../lib/Utf8 \
   ../../lib/Utf8/Utf8.cpp \
   ../../src/apps_local/learn/LearnCore.cpp \
+  ../../src/apps_local/ui/HwKeyboard.cpp \
   test_learn.cpp -o "$BUILD_DIR/test_learn"
 "$BUILD_DIR/test_learn"

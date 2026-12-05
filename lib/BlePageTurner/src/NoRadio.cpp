@@ -21,6 +21,8 @@ void poll() {}
 bool popRaw(RawEdge&) { return false; }
 bool popKey(KeyPress&) { return false; }
 bool armBondedReconnect(uint8_t, const char*) { return false; }
+bool armAnyBondedReconnect() { return false; }
+bool takePairingPasskey(uint32_t&) { return false; }
 Peer linked() { return {"", ""}; }
 void scan(uint32_t) {}
 bool connect(const char*) { return false; }

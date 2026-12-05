@@ -34,6 +34,8 @@
 #include "../../src/apps_local/instapaper/InstapaperScreens.h"
 #include "../../src/apps_local/jaipur/JaipurScreens.h"
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
+#include "../../src/apps_local/learn/LearnKeyboard.h"
+#include "../../src/apps_local/learn/LearnScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
 #include "../../src/apps_local/minesweeper/MinesweeperScreens.h"
 #include "../../src/apps_local/murdle/MurdleScreens.h"
@@ -42,8 +44,6 @@
 #include "../../src/apps_local/picross/PicrossScreens.h"
 #include "../../src/apps_local/player/PlayerAvatar.h"
 #include "../../src/apps_local/player/PlayerScreen.h"
-#include "../../src/apps_local/learn/LearnKeyboard.h"
-#include "../../src/apps_local/learn/LearnScreens.h"
 #include "../../src/apps_local/readingstats/ReadingStatsScreens.h"
 #include "../../src/apps_local/readingstats/ReadingStatsTitles.h"
 #include "../../src/apps_local/rss/RssScreens.h"
@@ -18180,7 +18180,10 @@ void deckListOpensDecksAndPages() {
   model.rowCount = 3;
   model.rows[0] = {"Capitals", "8/8"};
   model.rows[1] = {"Dutch", "12/42"};
-  model.rows[2] = {"Fran\xc3\xa7" "ais", ""};
+  model.rows[2] = {
+      "Fran\xc3\xa7"
+      "ais",
+      ""};
   Rendered out;
   renderQuiz(out, model, &learnui::buildDeckList);
   const std::vector<int> can = quizReachable(out);
@@ -18320,12 +18323,14 @@ void bindFakeRung(void* ctx, const int id) {
   auto* t = static_cast<FakeTarget*>(ctx);
   for (const FakeRung& r : kFakeRungs) {
     if (r.id != id) continue;
-    t->fontWidths.erase(std::remove_if(t->fontWidths.begin(), t->fontWidths.end(),
-                                       [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
-                        t->fontWidths.end());
-    t->fontLines.erase(std::remove_if(t->fontLines.begin(), t->fontLines.end(),
-                                      [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
-                       t->fontLines.end());
+    t->fontWidths.erase(
+        std::remove_if(t->fontWidths.begin(), t->fontWidths.end(),
+                       [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
+        t->fontWidths.end());
+    t->fontLines.erase(
+        std::remove_if(t->fontLines.begin(), t->fontLines.end(),
+                       [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
+        t->fontLines.end());
     t->fontWidths.push_back({fui::FONT_SLOT_BODY, r.cell});
     t->fontLines.push_back({fui::FONT_SLOT_BODY, r.line});
   }
@@ -18434,7 +18439,6 @@ void fitAllUsesOneSizeForEveryOption() {
   CHECK(both > 0 && both == learnui::fitAll(t, l, alone, 1, 400, 3));
   CHECK(t.lineHeight(fui::FONT_SLOT_BODY) == 40);
 }
-
 
 // --- LEARN: study screens -----------------------------------------------------------
 
@@ -18598,6 +18602,38 @@ void writtenRetypeKeepsTheKeyboard() {
   for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= m.keyboardTop);
 }
 
+// A Bluetooth keyboard is typing: no on-screen keyboard, and one key brings back the accent page.
+void writtenWithAHardwareKeyboardOffersAccents() {
+  learnui::StudyModel m = asking(learnui::View::Written);
+  const std::string prompt = longWords(30).substr(0, 200);
+  const std::string typed(64, 'w');
+  m.prompt = prompt.c_str();
+  m.typed = typed.c_str();
+  m.accentKey = true;
+  Rendered out;
+  renderStudy(out, m);
+  CHECK(quizCan(quizReachable(out), learnui::ActionAccents));
+  CHECK(drewText(out, "ACCENTS"));  // the button face is ASCII only: "ÁÉ" would draw blank
+  int accentTop = 800;
+  for (int y = 2; y < 800 && accentTop == 800; y += 2) {
+    for (int x = 2; x < 480; x += 7) {
+      if (out.tap(x, y).action == learnui::ActionAccents) {
+        accentTop = y;
+        break;
+      }
+    }
+  }
+  CHECK(accentTop > 400 && accentTop < 800);
+  for (const auto& run : out.target.texts) {
+    if (run.rect.y < accentTop - 2) CHECK(run.rect.bottom() <= accentTop);
+  }
+  m.answered = true;
+  m.correct = true;
+  Rendered answered;
+  renderStudy(answered, m);
+  CHECK(!quizCan(quizReachable(answered), learnui::ActionAccents));
+}
+
 void writtenShowsTheTailOfALongAnswer() {
   learnui::StudyModel m = asking(learnui::View::Written);
   m.keyboardTop = 520;
@@ -18636,7 +18672,8 @@ void flipShowsAnswerOnlyWhenFlipped() {
   Rendered flipped;
   renderStudy(flipped, m);
   can = quizReachable(flipped);
-  CHECK(drewText(flipped, "de hond") && quizCan(can, learnui::ActionGotIt) && quizCan(can, learnui::ActionStillLearning));
+  CHECK(drewText(flipped, "de hond") && quizCan(can, learnui::ActionGotIt) &&
+        quizCan(can, learnui::ActionStillLearning));
 }
 
 void recapListsTheRoundWithCounts() {
@@ -18704,7 +18741,6 @@ void streakShowsFromThree() {
   renderStudy(c, m);
   CHECK(drewText(c, "STREAK 10!"));
 }
-
 
 // --- LEARN: settings, deck and card list --------------------------------------------
 
@@ -18823,6 +18859,7 @@ int main() {
   learntest::peekShowsTheWholeAnswer();
   learntest::writtenOffersOverrideAfterAMiss();
   learntest::writtenRetypeKeepsTheKeyboard();
+  learntest::writtenWithAHardwareKeyboardOffersAccents();
   learntest::writtenShowsTheTailOfALongAnswer();
   learntest::trueFalseOffersBothAndShowsTheAnswerWhenFalse();
   learntest::flipShowsAnswerOnlyWhenFlipped();

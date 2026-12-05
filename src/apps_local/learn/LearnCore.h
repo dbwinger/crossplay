@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+#include "../ui/HwKeyboard.h"
+
 namespace learn {
 
 struct Card {
@@ -229,9 +231,9 @@ enum class Phase : uint8_t { Asking, RoundDone, DeckDone };
 struct RoundSummary {
   int number = 0;
   int size = 0;
-  int firstTry = 0;               // cards answered right the first time they were asked
-  std::vector<int> cards;         // study indices, in the order they were taken
-  std::vector<bool> learnedNow;   // parallel to cards
+  int firstTry = 0;              // cards answered right the first time they were asked
+  std::vector<int> cards;        // study indices, in the order they were taken
+  std::vector<bool> learnedNow;  // parallel to cards
 };
 
 class Study {
@@ -316,5 +318,35 @@ class Study {
   bool overrideAddedMiss_ = false;
   int overrideReinsertAt_ = -1;
 };
+
+// --- A Bluetooth keyboard (spec, stage 2) ----------------------------------------
+
+// The screen in front, as far as a keyboard is concerned. Text: a field takes typing (a written
+// answer, the card editor, a deck name). Answered: a verdict or the round recap is up.
+enum class KeyScreen : uint8_t { Text, Choice, TrueFalse, FlipFront, FlipBack, Answered, Browse };
+enum class KeyIntent : uint8_t {
+  None,
+  Type,
+  Erase,
+  Submit,
+  NextField,
+  Back,
+  Pick,
+  True,
+  False,
+  Flip,
+  GotIt,
+  StillLearning,
+  Confirm,
+};
+struct KeyCommand {
+  KeyIntent intent = KeyIntent::None;
+  int value = 0;  // Type: the character; Pick: the option, from 0
+};
+// What one key does on `screen`. Escape is Back everywhere; 1..optionCount pick an option; T and F
+// answer true or false; Space flips a card, then 1 is "got it" and 2 "still learning"; Enter is Next
+// after a verdict. Until a keyboard has typed a letter (keyboardTyping), a Space in a field is a page
+// turner's and types nothing.
+KeyCommand keyCommand(KeyScreen screen, const hwkb::Press& press, int optionCount, bool keyboardTyping);
 
 }  // namespace learn

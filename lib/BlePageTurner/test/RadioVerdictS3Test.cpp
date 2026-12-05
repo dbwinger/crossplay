@@ -185,5 +185,14 @@ TEST(RadioVerdictS3Test, TheFirstPairingStartsFromTheSettingsScreen) {
   EXPECT_EQ(radioVerdict(in, kX3Profile), Why::HeapInPieces) << "(the old behavior, kept for the X3)";
 }
 
+TEST(RadioVerdictS3Test, TypingStartsInTheHeapHomeHad) {
+  RadioInputs in = home(Phase::BeforeStart);
+  in.where = Where::Typing;
+  EXPECT_EQ(radioVerdict(in, kS3Profile), Why::Ok);
+  in.phase = Phase::JustStarted;
+  in.heap = kHomeAfter;
+  EXPECT_EQ(radioVerdict(in, kS3Profile), Why::Ok);
+}
+
 }  // namespace
 }  // namespace bleturner

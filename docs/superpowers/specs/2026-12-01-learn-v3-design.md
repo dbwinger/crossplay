@@ -1,6 +1,6 @@
 # LEARN (Quiz v3): Knowt-style settings, mastery, rounds, keyboard
 
-Status: design, awaiting approval. Builds on
+Status: stage 1 built; stage 2 built (`plans/2026-12-05-learn-v3-stage2-keyboard.md`). Builds on
 [`2026-11-29-quiz-v2-decks-design.md`](2026-11-29-quiz-v2-decks-design.md),
 whose storage rules (atomic writes, read-only decks, fingerprints) all still
 hold unless this document changes them.

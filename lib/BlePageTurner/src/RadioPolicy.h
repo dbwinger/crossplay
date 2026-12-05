@@ -81,6 +81,7 @@ struct RadioInputs {
   uint32_t idleMs;    // since a remote was last connected (or the radio came up)
   Heap heap;
   bool connectionBusy = false;
+  bool wifiOn = false;
   bool hasBond = false;  // a remote has been chosen (Config::peerAddr): a book or Home starts the radio only for one
 };
 
@@ -97,6 +98,13 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
       // S3: the stack goes in at Home, whose heap is whole, and the book inherits it.
       if (in.where == Where::Home) {
         if (profile.homeStartLargest == 0 || !in.hasBond) return Why::NotReading;
+        if (!in.pageShown) return Why::PageNotShown;
+        return in.idleStopped ? Why::IdleNoLink : Why::Ok;
+      }
+      // A screen that types: the book's index and build holds are not its business.
+      if (in.where == Where::Typing) {
+        if (!in.hasBond) return Why::NoBond;
+        if (in.wifiOn) return Why::WifiOn;
         if (!in.pageShown) return Why::PageNotShown;
         return in.idleStopped ? Why::IdleNoLink : Why::Ok;
       }
@@ -118,6 +126,8 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
       if (in.where == Where::Home) {
         return stackFits && in.heap.largestBlock >= profile.homeStartLargest ? Why::Ok : Why::HeapLow;
       }
+      // Nor at a screen that types: there is no book to restart into.
+      if (in.where == Where::Typing) return stackFits ? Why::Ok : Why::HeapLow;
       if (stackFits) return Why::Ok;
       // Enough bytes in total, but no block the stack can take, or too few to leave the reader's
       // block beside the stack: the same verdict the rollback right after the start gave before
@@ -128,10 +138,12 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
       if (in.storageBusy) return Why::StorageBusy;
       // The stack may come up and take the reader's last large block. The check before the start
       // found the bytes, so a stack that leaves no whole block behind split the heap: in pieces.
-      return in.heap.largestBlock >= profile.minimumLargest ? Why::Ok : Why::HeapInPieces;
+      if (in.heap.largestBlock >= profile.minimumLargest) return Why::Ok;
+      return in.where == Where::Typing ? Why::HeapLow : Why::HeapInPieces;
     case Phase::Running:
       if (!in.enabled) return Why::Off;
       if (in.storageBusy) return Why::StorageBusy;
+      if (in.where == Where::Typing && in.wifiOn) return Why::WifiOn;
       // A linked remote is never idle: it sits quiet between two presses for a long time.
       if (!in.linked && !in.connectionBusy && in.idleMs >= kIdleOffMs) return Why::IdleNoLink;
       return Why::Ok;

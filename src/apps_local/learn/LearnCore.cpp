@@ -247,10 +247,9 @@ bool parseFingerprintHex(const std::string& hex, uint64_t& out) {
 
 std::vector<Card> sampleDeck() {
   return {
-      {"Paris", "Capital of France"},     {"Tokyo", "Capital of Japan"},
-      {"Ottawa", "Capital of Canada"},    {"Canberra", "Capital of Australia"},
-      {"Nairobi", "Capital of Kenya"},    {"Lima", "Capital of Peru"},
-      {"Oslo", "Capital of Norway"},      {"Cairo", "Capital of Egypt"},
+      {"Paris", "Capital of France"},       {"Tokyo", "Capital of Japan"},   {"Ottawa", "Capital of Canada"},
+      {"Canberra", "Capital of Australia"}, {"Nairobi", "Capital of Kenya"}, {"Lima", "Capital of Peru"},
+      {"Oslo", "Capital of Norway"},        {"Cairo", "Capital of Egypt"},
   };
 }
 
@@ -505,7 +504,8 @@ Direction chooseDirection(const AnswerWith a, const uint32_t rnd) {
 // --- Study --------------------------------------------------------------------------
 
 void Study::restore(const std::vector<Card>& deckCards, const std::vector<int>& studyCards,
-                    const std::vector<uint64_t>& prints, const Progress& saved, const Settings& s, const uint32_t seed) {
+                    const std::vector<uint64_t>& prints, const Progress& saved, const Settings& s,
+                    const uint32_t seed) {
   deck_ = &deckCards;
   study_ = &studyCards;
   prints_ = &prints;
@@ -751,9 +751,7 @@ uint32_t Study::random() {
   return rng_;
 }
 
-const Card& Study::card(const int i) const {
-  return (*deck_)[static_cast<size_t>((*study_)[static_cast<size_t>(i)])];
-}
+const Card& Study::card(const int i) const { return (*deck_)[static_cast<size_t>((*study_)[static_cast<size_t>(i)])]; }
 
 bool Study::canPair(const int c, const Direction d) const {
   const std::string& mine = answerOf(c, d);
@@ -867,6 +865,47 @@ void Study::buildQuestion() {
       question_.candidate = other;
     }
   }
+}
+
+KeyCommand keyCommand(const KeyScreen screen, const hwkb::Press& press, const int optionCount,
+                      const bool keyboardTyping) {
+  using hwkb::Key;
+  if (press.key == Key::Escape) return {KeyIntent::Back};
+  const char c = press.key == Key::Char ? press.ch : 0;
+  switch (screen) {
+    case KeyScreen::Text:
+      switch (press.key) {
+        case Key::Char:
+          if (c == ' ' && !keyboardTyping) return {};
+          return {KeyIntent::Type, c};
+        case Key::Backspace:
+          return {KeyIntent::Erase};
+        case Key::Enter:
+          return {KeyIntent::Submit};
+        case Key::Tab:
+          return {KeyIntent::NextField};
+        default:
+          return {};
+      }
+    case KeyScreen::Choice:
+      if (c >= '1' && c < '1' + optionCount) return {KeyIntent::Pick, c - '1'};
+      return {};
+    case KeyScreen::TrueFalse:
+      if (c == 't' || c == 'T') return {KeyIntent::True};
+      if (c == 'f' || c == 'F') return {KeyIntent::False};
+      return {};
+    case KeyScreen::FlipFront:
+      return c == ' ' || press.key == Key::Enter ? KeyCommand{KeyIntent::Flip} : KeyCommand{};
+    case KeyScreen::FlipBack:
+      if (c == '1') return {KeyIntent::GotIt};
+      if (c == '2') return {KeyIntent::StillLearning};
+      return {};
+    case KeyScreen::Answered:
+      return press.key == Key::Enter ? KeyCommand{KeyIntent::Confirm} : KeyCommand{};
+    case KeyScreen::Browse:
+      return {};
+  }
+  return {};
 }
 
 }  // namespace learn

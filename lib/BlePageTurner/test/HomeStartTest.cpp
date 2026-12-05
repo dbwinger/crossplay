@@ -74,9 +74,9 @@ TEST_F(HomeStartTest, ARefusalAtHomeNeverAsksForARestartIntoTheBook) {
 TEST_F(HomeStartTest, IsKeptWhenTheNextScreenIsTheBookAndStoppedForAnyOther) {
   pass(home());
   ASSERT_TRUE(radio().running);
-  EXPECT_TRUE(bleturner::beforeScreenChange(0, /*nextIsReader=*/true));
+  EXPECT_TRUE(bleturner::beforeScreenChange(0, /*nextKeepsRadio=*/true));
   EXPECT_TRUE(radio().running);
-  EXPECT_TRUE(bleturner::beforeScreenChange(0, /*nextIsReader=*/false));
+  EXPECT_TRUE(bleturner::beforeScreenChange(0, /*nextKeepsRadio=*/false));
   EXPECT_FALSE(radio().running);
 }
 
@@ -87,6 +87,22 @@ TEST_F(HomeStartTest, TheBookFindsTheRadioUpAndDoesNotStartItAgain) {
   pass(fake::reading(2));
   EXPECT_EQ(radio().creates, before);
   EXPECT_TRUE(radio().running);
+}
+
+TEST_F(HomeStartTest, IsKeptIntoATypingScreen) {
+  pass(home());
+  ASSERT_TRUE(bleturner::beforeScreenChange(0, /*nextKeepsRadio=*/true));
+  const unsigned begins = radio().beginCalls;
+  Scene s = home(2);
+  s.where = Where::Typing;
+  pass(s);
+  bleturner::port::KeyPress k;
+  k.ch = 'q';
+  radio().keys.push_back(k);
+  pass(s);
+  EXPECT_EQ(radio().beginCalls, begins) << "LEARN finds the stack Home brought up";
+  ASSERT_EQ(host().typed.size(), 1u);
+  EXPECT_EQ(host().typed[0].ch, 'q');
 }
 
 TEST_F(HomeStartTest, PressesMadeAtHomeAreDroppedNotCarriedIntoTheBook) {
@@ -169,7 +185,7 @@ TEST_F(HomeStartTest, TheIdleLimitStartsOverWhenTheBookOpens) {
     pass(home());
   }
   ASSERT_TRUE(radio().running);
-  ASSERT_TRUE(bleturner::beforeScreenChange(0, /*nextIsReader=*/true));
+  ASSERT_TRUE(bleturner::beforeScreenChange(0, /*nextKeepsRadio=*/true));
   int stoppedAfter = -1;
   for (int s = 1; s <= 40 && stoppedAfter < 0; ++s) {
     radio().now += 1000;

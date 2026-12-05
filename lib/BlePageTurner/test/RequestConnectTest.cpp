@@ -128,4 +128,26 @@ TEST_F(RequestConnectTest, PostInitFragmentationNeverRestartsAfterManualRequest)
   EXPECT_FALSE(fake::radio().running);
   EXPECT_EQ(fake::host().restarts, 0u);
 }
+
+// A keyboard that asks for MITM pairing makes the host show a passkey to type on it.
+TEST_F(RequestConnectTest, PasskeyIsTakenOnce) {
+  uint32_t out = 0;
+  EXPECT_FALSE(bleturner::takePairingPasskey(out));
+  fake::radio().passkey = 123456;
+  ASSERT_TRUE(bleturner::takePairingPasskey(out));
+  EXPECT_EQ(out, 123456u);
+  EXPECT_FALSE(bleturner::takePairingPasskey(out));
+}
+
+// Pairing a keyboard makes it the chosen device; the user picks the page turner for books again.
+TEST_F(RequestConnectTest, ChooseMakesABondTheOneUsedInBooks) {
+  bleturner::Config& c = config;
+  std::strcpy(c.peerAddr, "11:22:33:44:55:66");
+  fake::radio().bonds = {"7d:de:5c:bd:ae:ca", "11:22:33:44:55:66"};
+  EXPECT_TRUE(bleturner::choose("7d:de:5c:bd:ae:ca"));
+  EXPECT_STREQ(c.peerAddr, "7d:de:5c:bd:ae:ca");
+  EXPECT_FALSE(bleturner::choose("7d:de:5c:bd:ae:ca")) << "already the one: nothing to save";
+  EXPECT_FALSE(bleturner::choose("aa:bb:cc:dd:ee:ff")) << "not bonded";
+  EXPECT_STREQ(c.peerAddr, "7d:de:5c:bd:ae:ca");
+}
 }  // namespace

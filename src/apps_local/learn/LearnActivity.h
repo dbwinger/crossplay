@@ -40,6 +40,9 @@ class LearnActivity final : public Activity {
   bool preventAutoSleep() override;
   // The home gesture asks before an unsaved card or name is thrown away.
   bool handleHomeGesture() override;
+  // A Bluetooth keyboard types answers, cards and names, and answers questions (HwKeyboard.h).
+  bool acceptsTyping() const override { return true; }
+  bool onTypedKey(const bleturner::TypedKey& key) override;
 
  private:
   enum class View : uint8_t { DeckList, Deck, Settings, Study, Cards, Editor, Name, Confirm };
@@ -86,6 +89,14 @@ class LearnActivity final : public Activity {
   bool nameDirty() const;
 
   // --- Input ------------------------------------------------------------
+  // The Back and Confirm buttons, shared with a keyboard's Escape and Enter. Each takes RenderLock.
+  void pressBack();
+  void pressConfirm();
+  learn::KeyScreen keyScreen() const;
+  // The text field taking typing on this view and its byte limit; null when none.
+  std::string* focusedText(size_t& limit);
+  // OK on a text field: grade the answer, move to the definition, save the card, or take the name.
+  void submitField();
   void back();
   void ask(Pending what, const std::string& question, const char* confirmLabel);
   void confirmed();
@@ -149,6 +160,10 @@ class LearnActivity final : public Activity {
   const char* confirmLabel = "";
 
   learnkb::KeyboardState kb;
+  // A Bluetooth keyboard has typed on the current link: written questions hide the on-screen keyboard.
+  hwkb::Presence keyboardPresence;
+  // With the on-screen keyboard hidden, the accent page was asked for (the "ÁÉ" key).
+  bool accentsOpen = false;
   toybox::Interactions interactions;
   bool interactionsReady = false;
   toybox::SearchKeyboardTable keyboardTable;

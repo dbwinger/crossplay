@@ -86,7 +86,8 @@ bool wordsFit(const fui::DrawTarget& target, const char* text, const int16_t wid
 // The whole of `text` lays out in `lines` lines of `width`, no word broken.
 bool holdsWhole(const fui::DrawTarget& target, const char* text, const int16_t width, const int lines,
                 const fui::TextStyle& style) {
-  return lines > 0 && toybox::fitLines(target, text, width, lines, style) == text && wordsFit(target, text, width, style);
+  return lines > 0 && toybox::fitLines(target, text, width, lines, style) == text &&
+         wordsFit(target, text, width, style);
 }
 
 // fitLines cuts a single long token byte by byte; never leave half a
@@ -94,7 +95,8 @@ bool holdsWhole(const fui::DrawTarget& target, const char* text, const int16_t w
 std::string wholeCharacters(std::string fitted, const char* original) {
   static constexpr char kDots[] = "...";
   constexpr size_t kDotsLen = sizeof(kDots) - 1;
-  if (fitted == original || fitted.size() < kDotsLen || fitted.compare(fitted.size() - kDotsLen, kDotsLen, kDots) != 0) {
+  if (fitted == original || fitted.size() < kDotsLen ||
+      fitted.compare(fitted.size() - kDotsLen, kDotsLen, kDots) != 0) {
     return fitted;
   }
   std::string kept = fitted.substr(0, fitted.size() - kDotsLen);
@@ -283,8 +285,8 @@ fui::TextStyle cardStyle(const fui::TextAlign align, const fui::Color color, con
 // Card text at a rung already chosen (for options that must share one size),
 // wrapped to at most `maxLines`, centered vertically in `box`.
 // True when it had to cut the text short.
-bool drawAtRung(fui::DrawTarget& target, const FitLadder& ladder, const int rung, const fui::Rect box,
-                const char* text, const fui::TextAlign align, const fui::Color color, const int maxLines) {
+bool drawAtRung(fui::DrawTarget& target, const FitLadder& ladder, const int rung, const fui::Rect box, const char* text,
+                const fui::TextAlign align, const fui::Color color, const int maxLines) {
   bindAt(ladder, rung);
   const int fit = atLeastOne(linesIn(target, box.height));
   fui::TextStyle style = cardStyle(align, color, fit < maxLines ? fit : maxLines);
@@ -467,6 +469,8 @@ void buildWritten(toybox::Screen& screen, const StudyModel& m, const FitLadder& 
   drawProgress(screen, m);
   if (m.keyboardTop > 0) {
     reserveKeyboard(screen, m.keyboardTop);
+  } else if (m.accentKey && (!m.answered || m.retyping)) {
+    footerButton(screen, "ACCENTS", ActionAccents);
   } else if (m.answered && m.canOverride) {
     footerPair(screen, "I WAS RIGHT", ActionOverride, m.nextLabel, ActionNext);
   } else if (m.answered) {
@@ -811,7 +815,8 @@ void goalRow(toybox::Screen& screen, const char* label, const int goal, const Go
 
 void buildSettings(toybox::Screen& screen, const SettingsModel& model) {
   toyboxChrome(screen, "SETTINGS");
-  screen.button(controlButton(screen, "DONE", ActionBackToDeck), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+  screen.button(controlButton(screen, "DONE", ActionBackToDeck),
+                screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   // The warning takes the deck name's line, so the rows below never move.
   if (model.refused) {
     lineOfText(screen, "KEEP AT LEAST ONE TYPE", labelStyle(), kLineHeight);

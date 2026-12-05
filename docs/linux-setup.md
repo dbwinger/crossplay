@@ -114,8 +114,9 @@ host-tests/ui/run.sh      # every app's screens, LEARN's included
 - `docs/apps/learn.md`: how the app works and its files on the SD card.
 - `docs/superpowers/specs/`: the v2 and v3 designs. `docs/superpowers/plans/`:
   how stage 1 was built.
-- Stage 2 (a Bluetooth keyboard in LEARN) is designed in the v3 spec and not
-  built yet.
+- Stage 2 (a Bluetooth keyboard in LEARN) is built:
+  `docs/superpowers/plans/2026-12-05-learn-v3-stage2-keyboard.md`, and for other
+  apps `docs/apps/hw-keyboard.md`.
 
 ## Inside a Claude Code sandbox
 

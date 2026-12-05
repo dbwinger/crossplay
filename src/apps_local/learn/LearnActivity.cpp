@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "../Shelf.h"
+#include "../ui/HwKeyboardLink.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
@@ -98,6 +99,7 @@ bool LearnActivity::preventAutoSleep() {
 
 void LearnActivity::show(const View next) {
   view = next;
+  accentsOpen = false;
   kb.page = learnkb::Page::Letters;
   kb.shifted = false;
   interactionsReady = false;
@@ -322,6 +324,7 @@ void LearnActivity::resetQuestion() {
   retyping = false;
   chosen = -1;
   peekOption = -1;
+  accentsOpen = false;
   typed.clear();
 }
 
@@ -724,6 +727,13 @@ void LearnActivity::routeAction(const int action, const int value) {
     case learnui::ActionClosePeek:
       closePeek();
       return;
+    case learnui::ActionAccents:
+      accentsOpen = true;
+      kb.page = learnkb::Page::Accents;
+      kb.shifted = false;
+      interactionsReady = false;
+      requestUpdate();
+      return;
     case learnui::ActionBackToDeck:
       if (view == View::Study) {
         leaveStudy();
@@ -736,40 +746,53 @@ void LearnActivity::routeAction(const int action, const int value) {
   }
 }
 
-void LearnActivity::handleKey(const int value) {
-  std::string* text = nullptr;
-  size_t limit = 0;
+std::string* LearnActivity::focusedText(size_t& limit) {
   switch (view) {
     case View::Study: {
-      if (study.phase() != learn::Phase::Asking) return;
+      if (study.phase() != learn::Phase::Asking) return nullptr;
       const learn::Question& q = study.current();
-      text = &typed;
       limit = learn::typedLimit(study.answerOf(q.card, q.dir));
-      break;
+      return &typed;
     }
     case View::Editor:
-      text = editFocus == 0 ? &editTerm : &editDefinition;
       limit = editFocus == 0 ? learn::kMaxTermBytes : learn::kMaxDefinitionBytes;
-      break;
+      return editFocus == 0 ? &editTerm : &editDefinition;
     case View::Name:
-      text = &nameText;
       limit = learn::kMaxNameBytes;
-      break;
+      return &nameText;
     default:
-      return;
+      return nullptr;
   }
+}
+
+void LearnActivity::submitField() {
+  if (view == View::Study) {
+    submitTyped();
+  } else if (view == View::Editor && editFocus == 0) {
+    editFocus = 1;
+    requestUpdate();
+  } else if (view == View::Editor) {
+    saveCard();
+  } else if (view == View::Name) {
+    submitName();
+  }
+}
+
+void LearnActivity::handleKey(const int value) {
+  // With a Bluetooth keyboard typing, the accent page's ABC key puts the page away again.
+  if (value == learnkb::kKeyAccents && view == View::Study && keyboardPresence.active()) {
+    accentsOpen = false;
+    kb.page = learnkb::Page::Letters;
+    interactionsReady = false;
+    requestUpdate();
+    return;
+  }
+  size_t limit = 0;
+  std::string* text = focusedText(limit);
+  if (!text) return;
   switch (learnkb::applyKey(kb, *text, value, limit)) {
     case learnkb::KeyResult::Submit:
-      if (view == View::Study) {
-        submitTyped();
-      } else if (view == View::Editor && editFocus == 0) {
-        editFocus = 1;
-        requestUpdate();
-      } else if (view == View::Editor) {
-        saveCard();
-      } else {
-        submitName();
-      }
+      submitField();
       return;
     case learnkb::KeyResult::Ignored:
       return;
@@ -783,45 +806,152 @@ void LearnActivity::handleKey(const int value) {
   }
 }
 
+learn::KeyScreen LearnActivity::keyScreen() const {
+  switch (view) {
+    case View::Editor:
+    case View::Name:
+      return learn::KeyScreen::Text;
+    case View::Study:
+      break;
+    default:
+      return learn::KeyScreen::Browse;
+  }
+  if (peekOption >= 0) return learn::KeyScreen::Browse;
+  if (study.phase() == learn::Phase::RoundDone) return learn::KeyScreen::Answered;
+  if (study.phase() != learn::Phase::Asking) return learn::KeyScreen::Browse;
+  const learn::Question& q = study.current();
+  if (q.type == learn::QType::Written && (!answered || retyping)) return learn::KeyScreen::Text;
+  if (answered) return learn::KeyScreen::Answered;
+  switch (q.type) {
+    case learn::QType::Choice:
+      return learn::KeyScreen::Choice;
+    case learn::QType::TrueFalse:
+      return learn::KeyScreen::TrueFalse;
+    case learn::QType::Flip:
+      return flipped ? learn::KeyScreen::FlipBack : learn::KeyScreen::FlipFront;
+    case learn::QType::Written:
+      break;
+  }
+  return learn::KeyScreen::Answered;
+}
+
+bool LearnActivity::onTypedKey(const bleturner::TypedKey& key) {
+  const hwkb::Press press = hwkb::pressFor(key);
+  // Any letter shows a keyboard is typing, even one the screen in front ignores.
+  if (!keyboardPresence.active()) {
+    RenderLock lock;
+    keyboardPresence.saw(press);
+    if (keyboardPresence.active()) {
+      interactionsReady = false;
+      requestUpdate();
+    }
+  }
+  const learn::KeyScreen screen = keyScreen();
+  int optionCount = 0;
+  if (screen == learn::KeyScreen::Choice) optionCount = study.current().optionCount;
+  const learn::KeyCommand command = learn::keyCommand(screen, press, optionCount, keyboardPresence.active());
+  if (command.intent == learn::KeyIntent::None) return false;
+  if (command.intent == learn::KeyIntent::Back) {
+    pressBack();
+    return true;
+  }
+  if (command.intent == learn::KeyIntent::Confirm) {
+    pressConfirm();
+    return true;
+  }
+  RenderLock lock;
+  switch (command.intent) {
+    case learn::KeyIntent::Type:
+    case learn::KeyIntent::Erase: {
+      size_t limit = 0;
+      std::string* text = focusedText(limit);
+      if (text && hwkb::editText(press, *text, limit) == hwkb::Edit::Edited && view == View::Name) nameError.clear();
+      break;
+    }
+    case learn::KeyIntent::Submit:
+      submitField();
+      break;
+    case learn::KeyIntent::NextField:
+      if (view == View::Editor) editFocus = 1 - editFocus;
+      break;
+    case learn::KeyIntent::Pick:
+      choose(command.value);
+      break;
+    case learn::KeyIntent::True:
+    case learn::KeyIntent::False:
+      answerTrueFalse(command.intent == learn::KeyIntent::True);
+      break;
+    case learn::KeyIntent::Flip:
+      flip();
+      break;
+    case learn::KeyIntent::GotIt:
+    case learn::KeyIntent::StillLearning:
+      selfGrade(command.intent == learn::KeyIntent::GotIt);
+      break;
+    default:
+      break;
+  }
+  requestUpdate();
+  return true;
+}
+
 bool LearnActivity::keyboardVisible() const {
   if (view == View::Editor || view == View::Name) return true;
   return view == View::Study && study.phase() == learn::Phase::Asking &&
-         study.current().type == learn::QType::Written && (!answered || retyping);
+         study.current().type == learn::QType::Written && (!answered || retyping) &&
+         (!keyboardPresence.active() || accentsOpen);
+}
+
+void LearnActivity::pressBack() {
+  if (view == View::DeckList) {
+    shelf::leave(renderer, mappedInput);
+    return;
+  }
+  RenderLock lock;
+  if (peekOption >= 0) {
+    closePeek();
+    return;
+  }
+  back();
+}
+
+void LearnActivity::pressConfirm() {
+  if (view != View::Study) return;
+  RenderLock lock;
+  if (peekOption >= 0) {
+    closePeek();
+  } else if (study.phase() == learn::Phase::Asking && study.current().type == learn::QType::Flip && !flipped) {
+    flip();
+  } else {
+    advance();
+  }
 }
 
 // Every change to what render() reads happens under RenderLock: the render
 // task draws from these strings and the keyboard layout while the loop runs.
 void LearnActivity::loop() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    if (view == View::DeckList) {
-      shelf::leave(renderer, mappedInput);
-      return;
-    }
+  // The keyboard dropped its link (switched off, asleep): the on-screen keyboard comes back.
+  if (keyboardPresence.active() && !hwkb::linked()) {
     RenderLock lock;
-    if (peekOption >= 0) {
-      closePeek();
-      return;
-    }
-    back();
+    keyboardPresence.update(false);
+    accentsOpen = false;
+    interactionsReady = false;
+    requestUpdate();
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    pressBack();
     return;
   }
   if (view == View::Study && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    RenderLock lock;
-    if (peekOption >= 0) {
-      closePeek();
-    } else if (study.phase() == learn::Phase::Asking && study.current().type == learn::QType::Flip && !flipped) {
-      flip();
-    } else {
-      advance();
-    }
+    pressConfirm();
     return;
   }
   // A held answer is read, not picked. The SDK reports the hold while the
   // finger is still down; one it missed arrives below as a long tap.
   int holdX = 0;
   int holdY = 0;
-  const bool choosing = view == View::Study && study.phase() == learn::Phase::Asking &&
-                        study.current().type == learn::QType::Choice;
+  const bool choosing =
+      view == View::Study && study.phase() == learn::Phase::Asking && study.current().type == learn::QType::Choice;
   if (choosing && peekOption < 0 && interactionsReady && mappedInput.wasScreenLongPress(holdX, holdY)) {
     fui::InputSnapshot hold;
     hold.touchReleased = true;
@@ -847,8 +977,7 @@ void LearnActivity::loop() {
       return;
     }
     if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
-        mappedInput.wasReleased(MappedInputManager::Button::PageBack) ||
-        swipe == MappedInputManager::SwipeDir::Down) {
+        mappedInput.wasReleased(MappedInputManager::Button::PageBack) || swipe == MappedInputManager::SwipeDir::Down) {
       RenderLock lock;
       turnPage(-1);
       return;
@@ -1006,6 +1135,7 @@ void LearnActivity::render(RenderLock&&) {
               model.canOverride = answered && !lastCorrect && study.canOverride();
               model.nextLabel = retypeNext ? "RE-TYPE" : "NEXT";
               model.keyboardTop = keyboardTop;
+              model.accentKey = keyboardPresence.active() && !keyboard;
               break;
             case learn::QType::TrueFalse:
               model.view = learnui::View::TrueFalse;
@@ -1082,8 +1212,8 @@ void LearnActivity::render(RenderLock&&) {
   interactionsReady = true;
   toybox::reportOverflow(interactions, "Learn");
   if (keyboard) {
-    toybox::drawSearchKeyboard(renderer, learnkb::layoutFor(kb), kb.page == learnkb::Page::Symbols,
-                               learnui::ActionKey, keyboardTable);
+    toybox::drawSearchKeyboard(renderer, learnkb::layoutFor(kb), kb.page == learnkb::Page::Symbols, learnui::ActionKey,
+                               keyboardTable);
   }
   renderer.displayBuffer();
 }

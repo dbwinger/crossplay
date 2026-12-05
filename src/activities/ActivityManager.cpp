@@ -260,7 +260,8 @@ void ActivityManager::loop() {
     // The page turner's radio gives its heap back before the next screen allocates. Its teardown
     // can span loop passes and runs outside the render lock.
     if (pendingAction != PendingAction::ReplaceForSleep &&
-        !bleturner::beforeScreenChange(0, pendingActivity && pendingActivity->isReaderActivity())) {
+        !bleturner::beforeScreenChange(
+            0, pendingActivity && (pendingActivity->isReaderActivity() || pendingActivity->acceptsTyping()))) {
       return;
     }
     if (pendingAction == PendingAction::Pop) {
@@ -564,6 +565,15 @@ bool ActivityManager::remoteClick(const RemoteButton button) {
 bool ActivityManager::isForegroundHomeShown() const {
   return pendingAction == PendingAction::None && currentActivity && currentActivity->name == "Home" &&
          paintedVisit.load(std::memory_order_acquire) == screenVisit;
+}
+
+bool ActivityManager::isForegroundTypingShown() const {
+  return pendingAction == PendingAction::None && currentActivity && currentActivity->acceptsTyping() &&
+         paintedVisit.load(std::memory_order_acquire) == screenVisit;
+}
+
+bool ActivityManager::typeKey(const bleturner::TypedKey& key) {
+  return isForegroundTypingShown() && currentActivity->onTypedKey(key);
 }
 
 bool ActivityManager::remoteShortcut(const bool readerMenu) {

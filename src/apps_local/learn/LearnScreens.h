@@ -38,6 +38,7 @@ enum : fui::ActionId {
   ActionOverride = 635,
   ActionNextRound = 636,
   ActionClosePeek = 637,
+  ActionAccents = 638,
   ActionSettings = 640,
   ActionSetting = 641,
   ActionGoalStep = 642,
@@ -103,7 +104,7 @@ struct StudyModel {
   int chosen = -1;
   const char* candidate = "";  // TrueFalse
   bool candidateTrue = false;
-  bool flipped = false;        // Flip
+  bool flipped = false;  // Flip
   // Set once the current question has been answered and the verdict is shown.
   bool answered = false;
   bool correct = false;
@@ -119,6 +120,9 @@ struct StudyModel {
   const char* peek = "";
   // The button after a verdict: NEXT, or RE-TYPE when re-typing comes first.
   const char* nextLabel = "NEXT";
+  // A Bluetooth keyboard is typing and the on-screen keyboard is hidden: offer the accent page (the
+  // button face is ASCII only, so it says ACCENTS rather than ÁÉ).
+  bool accentKey = false;
   int learned = 0;
   int total = 0;
   int roundNumber = 0;

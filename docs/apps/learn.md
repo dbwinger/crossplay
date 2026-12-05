@@ -82,6 +82,38 @@ The search keyboard's QWERTY and symbol pages, plus an accent page behind the
 ú ÿ œ æ ñ`, with capitals on shift. Limits: term 64 bytes, definition 200,
 deck name 32.
 
+## Bluetooth keyboard
+
+Any BLE keyboard (Bluetooth Classic ones cannot connect). Pair it once in
+Settings → Bluetooth with the page-turner switch on: Scan, tap the keyboard. If
+the menu then says "Type 123456 on the keyboard, then Enter", do that.
+
+A newly paired device becomes the one books reconnect. If you also use a page
+turner, open Paired Remotes afterwards and hold the page turner's row: it says
+"Used in books" again, and LEARN still finds the keyboard. Then:
+
+| Where | Keys |
+|---|---|
+| Written answer, card editor, deck name | type; Backspace erases; Enter is OK; Tab moves between term and definition |
+| Multiple choice | 1–4 |
+| True or false | T / F |
+| Flip cards | Space (or Enter) flips, then 1 = got it, 2 = still learning |
+| After a verdict, the round recap | Enter is NEXT |
+| Anywhere | Escape is Back |
+
+Once the keyboard has typed a letter, written questions drop the on-screen
+keyboard for more room and show an `ACCENTS` button for the accent page (the
+keyboard sends plain ASCII only); its `ABC` key puts the page away. A page
+turner never types: one LEARN knows (a built-in profile or mapped buttons) is
+ignored, and a Space alone does not count as a keyboard. If the
+keyboard switches off or sleeps, the on-screen keyboard comes back.
+
+LEARN reconnects whichever paired device comes up first, so switch a page
+turner off to type. With nothing connected the radio stops after 30 seconds;
+tap the screen and press a key on the keyboard to bring it back. Holding a key
+does not repeat it. How it works, and how another app takes a keyboard:
+[hw-keyboard.md](hw-keyboard.md).
+
 ## Code
 
 | File | What |
@@ -90,7 +122,7 @@ deck name 32.
 | `LearnStore` | every SD read and write |
 | `LearnKeyboard` | the keyboard pages and key handling (host-tests/ui) |
 | `LearnScreens` | one builder per screen, and the text-fitting ladder (host-tests/ui) |
-| `LearnActivity` | the view state machine |
+| `LearnActivity` | the view state machine, and what a Bluetooth keyboard's keys do (`keyCommand` in `LearnCore`) |
 
 The card cuts (`card_serif_12/16/22/32`) are regenerated with
 `tools_local/toybox/gen_card_fonts.sh`.

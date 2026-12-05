@@ -38,6 +38,10 @@ class BleSettingsActivity final : public UiListActivity {
   void keepLearned(bool hold);
   void onRowLongPress(int index) override;
   void clearMapping(int index);
+  // Makes this bond the device books and Home reconnect (pairing a keyboard takes that place).
+  void chooseBond(int index);
+  // A held Confirm just chose a bond: its release must not also forget it.
+  bool ignoreConfirmRelease = false;
 
   // Written on the main loop under the render lock, read by buildScreen on the render task.
   std::vector<freeink::ui::ListItem> rows;
@@ -54,4 +58,6 @@ class BleSettingsActivity final : public UiListActivity {
   uint32_t learnPressMs = 0;  // when it went down (the remote's clock), to tell a hold from a tap
   unsigned long learnSinceMs = 0;
   const char* learnNote = nullptr;
+  // The passkey a keyboard being paired wants typed on it; 0 when none.
+  uint32_t passkey = 0;
 };

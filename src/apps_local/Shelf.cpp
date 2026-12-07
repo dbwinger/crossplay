@@ -1,5 +1,6 @@
 #include "Shelf.h"
 
+#include <BoardConfig.h>  // FREEINK_CAP_BUZZER, which decides whether CLOCK is on the shelf
 #include <HalStorage.h>
 #include <Logging.h>
 #include <strings.h>
@@ -16,6 +17,7 @@
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
+#include "clock/ClockActivity.h"
 #include "connectfour/ConnectFourActivity.h"
 #include "connections/ConnectionsActivity.h"
 #include "dungeon/DungeonActivity.h"
@@ -101,6 +103,12 @@ constexpr shelf::Item kApps[] = {
     {"WEATHER", &icon_weather_32, &WeatherActivity::create},
     // Card #762. Appended, for the same reason RSS was.
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
+#if FREEINK_CAP_BUZZER || defined(SIMULATOR)
+    // Only where a ring can be heard: an alarm on a board with no buzzer would
+    // be a screen nobody is looking at. The simulator has one so the screens
+    // can be drawn. Appended, like RSS, so no row above it moves.
+    {"CLOCK", &icon_clock_32, &ClockActivity::create},
+#endif
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

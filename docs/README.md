@@ -60,10 +60,11 @@ reflash and inspect a device over Wi-Fi with no cable
 (`developer-mode.md`), how the two open bridges are attacked and defended
 (`bridge-security.md`), and what is knowingly unfinished (`open-items.md`).
 
-Four more are narrower but no less load-bearing, and this paragraph did not
+Five more are narrower but no less load-bearing, and this paragraph did not
 name any of them until the suite started asking: what the glass hides
 (`bezel-insets.md`), the unbounded build cache that fails builds by filling
-the disk (`build-cache.md`), the pixel budget an unwrapped string has in 32
+the disk (`build-cache.md`), building, flashing and the simulator on a Linux
+machine (`linux-setup.md`), the pixel budget an unwrapped string has in 32
 languages (`i18n-overflow.md`), and where Trivia's questions come from
 (`trivia-curation.md`).
 

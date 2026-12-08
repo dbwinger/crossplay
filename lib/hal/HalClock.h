@@ -18,6 +18,9 @@ class HalClock {
 
   static constexpr unsigned long CLOCK_POLL_MS = 10000;  // 10 seconds
 
+  // Writes `utc` to the RTC chip and the read cache.
+  bool writeRtcUtc(time_t utc);
+
  public:
   // Call after BoardConfig has selected the active device.
   void begin();
@@ -54,4 +57,8 @@ class HalClock {
   // Debouncing (skip if already synced once) is enforced by the caller, not here,
   // so the HAL stays free of any app-layer settings dependency.
   bool syncFromNTP();
+
+  // fork-local seam: set the RTC and system time to `utc` by hand (the Clock
+  // app's Set time). False when there is no RTC or it refuses the write.
+  bool setUtc(time_t utc);
 };

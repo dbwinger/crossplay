@@ -49,6 +49,8 @@
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "apps_local/Shelf.h"
+#include "apps_local/clock/ClockRing.h"          // fork-local seam: Clock
+#include "apps_local/clock/ClockRingActivity.h"  // fork-local seam: Clock
 #include "apps_local/live/LiveEngine.h"
 #include "apps_local/powerprobe/PowerProbe.h"
 
@@ -485,7 +487,8 @@ static void startDeepSleepArmed(bool) = delete;
 // (card #620). Live's own number when it has one, the build's otherwise: the
 // same choice enterDeepSleep makes.
 [[maybe_unused]] static uint64_t resleepTimerMicros() {
-  const uint32_t liveSeconds = live::engine::resleepSeconds();
+  // fork-local seam: Clock -- the earlier of Live's check and the next ring.
+  const uint32_t liveSeconds = clockring::armWake(live::engine::resleepSeconds());
   return liveSeconds > 0 ? static_cast<uint64_t>(liveSeconds) * 1000000ULL : kTimerWakeMicros;
 }
 
@@ -690,8 +693,9 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   // build-time constant stays as the power probe's own wake: it exists so a
   // sleeping board can be measured at all, and a device with Live off is still
   // the device that measurement describes.
-  const uint64_t timerMicros =
-      liveTimerSeconds > 0 ? static_cast<uint64_t>(liveTimerSeconds) * 1000000ULL : kTimerWakeMicros;
+  // fork-local seam: Clock -- the earlier of Live's check and the next ring.
+  const uint32_t wakeSeconds = clockring::armWake(liveTimerSeconds);
+  const uint64_t timerMicros = wakeSeconds > 0 ? static_cast<uint64_t>(wakeSeconds) * 1000000ULL : kTimerWakeMicros;
   startDeepSleepArmed(timerMicros, wakeOnHeldButton);
 }
 
@@ -957,11 +961,15 @@ void setup() {
       .silentRebootLightOn = silentRebootLightOn,
   };
   wakepolicy::Boot bootKind = isSilentReboot ? wakepolicy::Boot::Silent : wakepolicy::Boot::User;
+  clockring::begin();  // fork-local seam: Clock -- loads the schedule, files what came due while off.
+  bool ringOnWake = false;
 #if CROSSPLAY_CAN_ARM_TIMER
+  // fork-local seam: Clock -- a timer wake that finds a ring due is attended.
+  ringOnWake = wakeupReason == HalGPIO::WakeupReason::Timer && clockring::dueNow();
   // Live's own scheduled check, and it overrides every other classification:
   // see the note on Boot::Unattended. Guarded because the simulator links its
   // own HalGPIO, which has no Timer reason at all.
-  if (wakeupReason == HalGPIO::WakeupReason::Timer) bootKind = wakepolicy::Boot::Unattended;
+  if (wakeupReason == HalGPIO::WakeupReason::Timer && !ringOnWake) bootKind = wakepolicy::Boot::Unattended;
   // The same boot, arriving without its wake reason. See unattendedWakeMagic:
   // an aborted sleep entry or a panic during the Live check reboots into
   // Other, which is otherwise a person's reboot. Narrowed to Other on purpose
@@ -1019,10 +1027,20 @@ void setup() {
       // Stamped before anything can go wrong, so that a sleep entry the SoC
       // refuses, or a panic in the Live check below, still reboots knowing
       // nobody is in the room. Cleared at the top of the next setup().
+      if (ringOnWake) {  // fork-local seam: Clock -- boot to the ring, past Live's check.
+        LOG_INF("MAIN", "Timer wake: a Clock ring is due");
+        break;
+      }
       unattendedWakeMagic = UNATTENDED_WAKE_MAGIC;
       LOG_DBG("MAIN", "Timer wake: checking Live");
       bool timerBroughtSomething = false;
-      const uint32_t nextWake = live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
+      // fork-local seam: Clock -- a wake the Clock armed (early, ahead of a ring) is
+      // not Live's timer firing, so Live is only asked when it is next due.
+      const uint32_t liveWake = clockring::wokeForClock()
+                                    ? live::engine::resleepSeconds()
+                                    : live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
+      // fork-local seam: Clock -- the earlier of Live's check and the next ring.
+      const uint32_t nextWake = clockring::armWake(liveWake);
       if (timerBroughtSomething) {
         // A new message arrived, and drawing it needs the display and the fonts
         // that this path deliberately skipped. Breaking out of the switch lets
@@ -1178,6 +1196,9 @@ void setup() {
     // Skip normal home/reader routing: jump straight into the SD firmware picker.
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
+  } else if (ringOnWake && clockring::dueNow()) {  // fork-local seam: Clock
+    activityManager.replaceActivity(               // fork-local seam: Clock
+        ClockRingActivity::create(renderer, mappedInputManager, /*fromTimerWake=*/true));
   } else if (rebootedFromPanic) {
     // If we rebooted from a panic, go to crash report screen to show the panic info
     activityManager.goToCrashReport();
@@ -1331,6 +1352,18 @@ void loop() {
       powerManager.setPowerSaving(true);
       delay(50);
     }
+    return;
+  }
+
+  // After the USB drive's return, which is what holds a ring while the card
+  // belongs to a host. True once a ring a timer wake booted into is answered:
+  // back to sleep unattended, which leaves the book, the shelf's resume card
+  // and the Quick Resume frame as the user's own sleep left them. That frame
+  // goes back on the buffer so the ring screen is not what sleeps on the glass.
+  // fork-local seam: Clock
+  if (clockring::tick(activityManager, renderer, mappedInputManager)) {
+    if (Storage.exists(SLEEP_FRAME_FILE) && loadSleepFrameBuffer()) saveSleepFrameBuffer();  // fork-local seam: Clock
+    enterDeepSleep(/*fromTimeout=*/false, /*unattended=*/true);                              // fork-local seam: Clock
     return;
   }
 

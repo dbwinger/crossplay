@@ -1158,3 +1158,35 @@ struct PageLine {
 ---
 
 Philosophy: We are building a dedicated e-reader, not a Swiss Army knife. If a feature adds RAM pressure without significantly improving the reading experience, it is Out of Scope.
+
+---
+
+## Branches in this checkout (dbwinger/crossplay)
+
+> Specific to `dbwinger/crossplay`, a GitHub fork of `ma-r-s/crossplay`
+> (Mario's CrossPlay). It lives at the end of this file so that merging
+> Mario's trunk rarely touches it. Where it disagrees with the git sections
+> above, this section wins in this fork.
+
+- **`xteink`**: a clean copy of Mario's trunk. Never commit to it. To pick up
+  his changes, run `gh repo sync dbwinger/crossplay -b xteink`, then
+  `git fetch origin` and `git switch xteink && git merge --ff-only origin/xteink`.
+  It must always fast-forward.
+- **`feature/<name>`**: one app or one change, cut from `xteink`, holding
+  nothing else (for example `feature/clock` and `feature/learn-keyboard`).
+  Keeping each one clean means it can be offered to Mario as a pull request
+  on its own. Never merge one feature branch into another.
+- **`personal`**: what the devices run, and where every feature branch is
+  merged (`git merge --no-ff feature/<name>`). It only receives merges: from
+  feature branches, and from `xteink` after a sync. Flash from here. Anything
+  the merge itself needs goes into the merge commit, not into a feature
+  branch: shelf conflicts, the README app count and table row, the site card,
+  the `docs/buttons.md` census.
+- Before committing a merge into `personal`, run the host suites it touches
+  (at least `host-tests/docsclaims` and `host-tests/site`, which count the
+  shelf) and build `-e sticky`.
+- Worktrees on this machine live in `.claude/worktrees/<name>`, not in
+  `firmware-next/` and `wt/` as described above. Build and flashing commands
+  for Linux are in [docs/linux-setup.md](docs/linux-setup.md).
+- Pushing is to `origin` (this fork) and only when asked. Nothing goes to
+  `ma-r-s/crossplay` without an explicit request.

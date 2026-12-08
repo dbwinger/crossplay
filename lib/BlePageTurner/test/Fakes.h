@@ -51,6 +51,8 @@ struct Radio {
   // Bonded remotes, by address. Both addresses the tests use are bonded unless a test says not.
   std::vector<std::string> bonds{"7d:de:5c:bd:ae:ca", "11:22:33:44:55:66"};
   std::vector<std::string> forgotten;
+  // A pairing passkey the SDK is showing (0 = none), taken once.
+  uint32_t passkey = 0;
   // The start task: queued until runStart() when queueStarts, else run at once.
   bool queueStarts = false;
   bool createSucceeds = true;
@@ -73,6 +75,8 @@ struct HostState {
   bool renderBusy = false;
   std::vector<bleturner::Action> delivered;
   bool deliverResult = true;
+  std::vector<bleturner::TypedKey> typed;
+  bool typeResult = true;
   bool yieldResult = true;
   unsigned yields = 0;
   bool transfer = false;

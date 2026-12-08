@@ -6,7 +6,9 @@
 
 #include "BleKeyBinding.h"
 
-// Bluetooth page turner: a BLE remote turns the pages of the book in front.
+// Bluetooth page turner: a BLE remote turns the pages of the book in front. A screen that takes typing
+// (Where::Typing, e.g. LEARN) gets a BLE keyboard's keys instead, through Host::type
+// (docs/apps/hw-keyboard.md).
 //
 // The host hands the module a Host (what the module may ask of it) and the saved Config
 // once, then calls tick() once per main-loop pass and reports the events below. The module
@@ -87,6 +89,42 @@ constexpr Action pageActionFor(const Config& c, const uint8_t usage, const uint8
   return Action::None;
 }
 
+// A key a keyboard typed, for the screen in front in the Typing scene. Values match the SDK's
+// freeink::SpecialKey (SdkRadio.cpp checks).
+enum class TypedSpecial : uint8_t {
+  None,
+  Enter,
+  Backspace,
+  Tab,
+  Escape,
+  Delete,
+  Left,
+  Right,
+  Up,
+  Down,
+  Home,
+  End,
+  PageUp,
+  PageDown,
+};
+// A printable ASCII character (Shift applied), or 0 and a special key.
+struct TypedKey {
+  char ch = 0;
+  TypedSpecial special = TypedSpecial::None;
+};
+
+// Ctrl, Alt and GUI on either side: a key held with one is a shortcut, not typing. Shift (0x02,
+// 0x20) types.
+inline constexpr uint8_t kShortcutMods = 0xDD;
+
+// The key to type, or {0, None} when the key types nothing: a shortcut, a control character, a
+// consumer key such as volume.
+constexpr TypedKey typedKeyFor(const char ch, const TypedSpecial special, const uint8_t mods) {
+  if ((mods & kShortcutMods) != 0) return {};
+  if (ch >= 0x20 && ch <= 0x7E) return {ch, TypedSpecial::None};
+  return {0, special};
+}
+
 // Why the radio may not be on (Ok: it may). radioVerdict (RadioPolicy.h) is the one place
 // that answers; the runtime, the logs and status() read its answer.
 enum class Why : uint8_t {
@@ -101,6 +139,7 @@ enum class Why : uint8_t {
   IdleNoLink,      // nothing connected for kIdleOffMs
   HeapLow,         // not enough heap for the stack
   HeapInPieces,    // enough in total, but no block the stack can take
+  WifiOn,          // Wi-Fi is on (the Typing scene only)
 };
 
 // Module -> host. Every pointer is required except heapMap.
@@ -113,6 +152,9 @@ struct Host {
   // ReaderMenu or SaveQuote. False when the book did not take it. The two shortcuts count as
   // user activity whatever the answer.
   bool (*deliver)(Action);
+  // A key typed on a keyboard, for the screen in front in the Typing scene. False when nothing
+  // took it.
+  bool (*type)(const TypedKey&);
   // Asked right before the radio starts on a shown page: the book frees what it can build
   // again (a live layout parser), so the stack does not split the heap around it. False
   // while it cannot yet; the start waits for a later pass.
@@ -130,8 +172,9 @@ struct Host {
 };
 
 // Home is the first screen after boot with its first frame up; only a build with the S3 profile
-// (RadioPolicy.h) lets the radio start there.
-enum class Where : uint8_t { Elsewhere, Reader, PairingScreen, Home };
+// (RadioPolicy.h) lets the radio start there. Typing is a screen that takes a keyboard (LEARN) with
+// its frame up: keys go to Host::type instead of turning pages.
+enum class Where : uint8_t { Elsewhere, Reader, PairingScreen, Home, Typing };
 
 // Host -> module, once per main-loop pass.
 struct Scene {
@@ -152,9 +195,9 @@ void requestConnect();
 bool tick(const Scene& scene);
 // False: the radio is still stopping (or a start is in flight); call again next pass before
 // changing screens. endTimeoutMs: how long the SDK may wait for the stack to stop this call.
-// nextIsReader: the screen about to come is a book. A radio that came up at Home (S3 profile) is kept for
-// it, so the book finds the stack already in and the heap Home had.
-bool beforeScreenChange(uint32_t endTimeoutMs = 0, bool nextIsReader = false);
+// nextKeepsRadio: the screen about to come is a book or one that types. A radio that came up at Home (S3
+// profile) is kept for it, so that screen finds the stack already in and the heap Home had.
+bool beforeScreenChange(uint32_t endTimeoutMs = 0, bool nextKeepsRadio = false);
 // Stops the radio now, waiting up to timeoutMs: a start in flight is cancelled or let finish, then
 // the stack stops. False: it did not stop in time. Main loop. A host that covers the page with a
 // sheet calls it first, and reports the book as Elsewhere while the sheet is up.
@@ -220,6 +263,9 @@ void scan(uint32_t durationMs);
 // pairing that fails leaves the choice as it was.
 bool pair(const char* addr, const char* name);
 void disconnect();
+// Makes a bonded device the one books and Home reconnect (pairing a keyboard makes it the chosen one;
+// this gives the page turner back). True when the Config changed (the host saves it).
+bool choose(const char* addr);
 // Forgets the bond, its button table and, if it was the chosen remote, the choice.
 // True when the Config changed (the host saves it).
 bool forget(const char* addr);
@@ -229,6 +275,9 @@ uint8_t foundCount();
 Peer found(uint8_t index);
 Peer linked();
 bool takeConnectFailure(char* out, size_t outLen);
+// A device being paired asks for the passkey to be typed on it (a keyboard that wants MITM pairing).
+// True once per passkey.
+bool takePairingPasskey(uint32_t& out);
 
 // One raw edge of the linked remote. Key events are drained on the way: while the settings
 // screen is open the remote's input belongs to it.

@@ -69,7 +69,7 @@ TEST_F(TickTest, HomeNeverStartsTheRadioInTheX3Profile) {
   s.pageShown = true;
   for (int i = 0; i < 3; ++i) pass(s);
   EXPECT_EQ(radio().creates, 0u);
-  EXPECT_FALSE(bleturner::beforeScreenChange(0, /*nextIsReader=*/true) && radio().running);
+  EXPECT_FALSE(bleturner::beforeScreenChange(0, /*nextKeepsRadio=*/true) && radio().running);
 }
 
 TEST_F(TickTest, StartsOnceTheBookShowsItsPageAndOncePerVisit) {

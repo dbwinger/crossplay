@@ -147,6 +147,13 @@ constexpr CutMetrics kReadingSmallCut{31, 25, 17};      // reading_serif_11
 constexpr CutMetrics kReadingCut{40, 32, 21};           // reading_serif_14
 constexpr CutMetrics kReadingBoldSmallCut{34, 27, 18};  // reading_serif_bold_12
 constexpr CutMetrics kReadingBoldCut{45, 36, 23};       // reading_serif_bold_16
+// LEARN's card cuts (ToyboxFonts.h). Checked against the font data like the
+// rest, but left out of cutForLineHeight(): 34 and 45 are also the bold
+// reading cuts' line heights, and that lookup has to stay unambiguous.
+constexpr CutMetrics kCardSerif12Cut{34, 27, 18};  // card_serif_12
+constexpr CutMetrics kCardSerif16Cut{45, 36, 24};  // card_serif_16
+constexpr CutMetrics kCardSerif22Cut{62, 49, 33};  // card_serif_22
+constexpr CutMetrics kCardSerif32Cut{91, 72, 48};  // card_serif_32
 
 // Only sound for glyphs that sit on the baseline with nothing below it, which
 // is every capital and every digit in these cuts (their `top` equals their

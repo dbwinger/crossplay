@@ -48,12 +48,24 @@ void BleSettingsActivity::loop() {
   if (view == View::Mapping && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, CLEAR_HOLD_MS)) {
     clearMapping(nav.selected);
   }
+  if (view == View::Paired && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, CLEAR_HOLD_MS)) {
+    chooseBond(nav.selected);
+    ignoreConfirmRelease = true;
+  }
   UiListActivity::loop();
   if (millis() - lastPollMs < 250) return;
   lastPollMs = millis();
   // A remote being paired that links becomes the chosen one: save it.
   if (SETTINGS.ble.enabled && bleturner::service()) SETTINGS.saveToFile();
   if (learnAction != bleturner::Action::None) stepLearning();
+  // Shown at once: the keyboard waits for it, and gives up after about 30 s.
+  uint32_t asked = 0;
+  if (bleturner::takePairingPasskey(asked)) {
+    passkey = asked;
+    refresh();
+    requestUpdate();
+    return;
+  }
   if (signature() == shownSignature) return;  // an e-ink repaint only when something changed
   // A scan finds devices one at a time, and each fast repaint drives the
   // screen's black pixels again; status repaints come at most every 5 s.
@@ -117,14 +129,20 @@ void BleSettingsActivity::refresh() {
   shownSignature = signature();
   const auto st = bleturner::status();
   char failure[48];
+  if (st.connected) passkey = 0;
   if (!SETTINGS.ble.enabled || st.stopping) {
     status = tr(STR_STATE_OFF);
   } else if (bleturner::takeConnectFailure(failure, sizeof(failure))) {
+    passkey = 0;
     status = failure;
   } else if (!st.running) {
     status = tr(STR_BT_START_FAILED);
   } else if (st.connected) {
     status = bleturner::linked().name;
+  } else if (passkey != 0) {
+    char line[64];
+    snprintf(line, sizeof(line), tr(STR_BT_TYPE_PASSKEY), static_cast<unsigned long>(passkey));
+    status = line;
   } else if (st.connecting) {
     status = tr(STR_CONNECTING);
   } else if (st.scanning) {
@@ -173,6 +191,8 @@ void BleSettingsActivity::refresh() {
       for (uint8_t i = 0; i < bonds; ++i) {
         auto& row = add(labels[found + i].c_str(), i);
         row.value = tr(STR_FORGET_BUTTON);
+        const bool chosen = strncmp(bleturner::bond(i).addr, SETTINGS.ble.peerAddr, sizeof(SETTINGS.ble.peerAddr)) == 0;
+        row.subtitle = chosen ? tr(STR_BT_USED_IN_BOOKS) : tr(STR_BT_HOLD_FOR_BOOKS);
       }
       if (bonds == 0) add(tr(STR_BT_NO_REMOTES), -1, false);
       break;
@@ -206,6 +226,10 @@ void BleSettingsActivity::refresh() {
 }
 
 void BleSettingsActivity::activateIndex(const int index) {
+  if (ignoreConfirmRelease) {
+    ignoreConfirmRelease = false;
+    return;
+  }
   if (index < 0 || index >= static_cast<int>(rows.size()) || !rows[index].enabled) return;
   nav.selected = index;
   app.clearTapFlash();
@@ -222,6 +246,7 @@ void BleSettingsActivity::activateIndex(const int index) {
           SETTINGS.saveToFile();
           break;
         case MenuAction::Scan:
+          passkey = 0;
           bleturner::scan(SCAN_MS);
           showView(View::Scan);
           return;
@@ -241,6 +266,7 @@ void BleSettingsActivity::activateIndex(const int index) {
         const std::string addr = peer.addr;
         const std::string name = peer.name;
         bleturner::scan(0);
+        passkey = 0;
         bleturner::pair(addr.c_str(), name.c_str());
         showView(View::Menu);
         return;
@@ -336,6 +362,15 @@ void BleSettingsActivity::keepLearned(const bool hold) {
 
 void BleSettingsActivity::onRowLongPress(const int index) {
   if (view == View::Mapping) clearMapping(index);
+  if (view == View::Paired) chooseBond(index);
+}
+
+void BleSettingsActivity::chooseBond(const int index) {
+  if (index < 0 || index >= static_cast<int>(bleturner::bondCount())) return;
+  const std::string addr = bleturner::bond(static_cast<uint8_t>(index)).addr;
+  if (bleturner::choose(addr.c_str())) SETTINGS.saveToFile();
+  refresh();
+  requestUpdate();
 }
 
 void BleSettingsActivity::clearMapping(const int index) {

@@ -15,6 +15,10 @@
 namespace bleturner::port {
 namespace {
 
+static_assert(static_cast<uint8_t>(freeink::SpecialKey::Enter) == static_cast<uint8_t>(TypedSpecial::Enter));
+static_assert(static_cast<uint8_t>(freeink::SpecialKey::Escape) == static_cast<uint8_t>(TypedSpecial::Escape));
+static_assert(static_cast<uint8_t>(freeink::SpecialKey::PageDown) == static_cast<uint8_t>(TypedSpecial::PageDown));
+
 // Looked up once: every call below is then a plain member call.
 freeink::BleKeyboardHost& radioHost = freeink::BleKeyboardHost::getInstance();
 freeink::BleKeyboardHost& hid() { return radioHost; }
@@ -70,6 +74,8 @@ bool popKey(KeyPress& out) {
   out.keycode = ev.keycode;
   out.mods = ev.mods;
   out.pressed = ev.pressed;
+  out.ch = ev.ch;
+  out.special = static_cast<TypedSpecial>(ev.special);
   return true;
 }
 
@@ -78,6 +84,7 @@ bool popKey(KeyPress& out) {
 bool armBondedReconnect(uint8_t, const char* priorityAddr) {
   return priorityAddr != nullptr && priorityAddr[0] != '\0' && hid().armSelectedPeerReconnect(priorityAddr);
 }
+bool armAnyBondedReconnect() { return hid().armBondedReconnect(freeink::PickPolicy::First, nullptr); }
 Peer linked() { return peerOf(hid().connectedAddr(), hid().connectedName()); }
 
 void scan(const uint32_t durationMs) {
@@ -92,6 +99,7 @@ bool connect(const char* addr) { return hid().connect(addr); }
 void disconnect() { hid().disconnect(); }
 void forget(const char* addr) { hid().forget(addr); }
 bool takeConnectFailure(char* out, const size_t outLen) { return hid().takeConnectFailure(out, outLen); }
+bool takePairingPasskey(uint32_t& out) { return hid().takePairingPasskey(out); }
 uint8_t bondCount() { return hid().pairedCount(); }
 Peer bond(const uint8_t index) { return peerOf(hid().paired(index).addr, hid().paired(index).name); }
 uint8_t foundCount() { return hid().deviceCount(); }

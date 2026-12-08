@@ -53,6 +53,11 @@ class Activity {
   virtual bool requiresExclusiveStorageLoop() const { return false; }
   virtual bool isReaderActivity() const { return false; }
   virtual bool acceptsRemoteInput() const { return false; }
+  // In front with its frame painted, this screen takes a Bluetooth keyboard: the radio comes up for
+  // it and decoded keys arrive in onTypedKey (src/apps_local/ui/HwKeyboard.h).
+  virtual bool acceptsTyping() const { return false; }
+  // One typed key, on the main loop with no lock held. True when the screen took it.
+  virtual bool onTypedKey(const bleturner::TypedKey&) { return false; }
   // Returns true when the activity schedules its own forced refresh.
   virtual bool handleForcedRefresh() { return false; }
   virtual bool isHomeActivity() const { return false; }

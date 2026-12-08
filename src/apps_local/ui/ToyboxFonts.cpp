@@ -5,6 +5,10 @@
 #include <Logging.h>
 
 #include "ToyboxTokens.h"
+#include "fonts/card_serif_12.h"
+#include "fonts/card_serif_16.h"
+#include "fonts/card_serif_22.h"
+#include "fonts/card_serif_32.h"
 #include "fonts/instrument_10.h"
 #include "fonts/instrument_13.h"
 #include "fonts/instrument_24.h"
@@ -54,6 +58,14 @@ EpdFont reading11(&reading_serif_11);
 EpdFont reading14(&reading_serif_14);
 EpdFont readingBold12(&reading_serif_bold_12);
 EpdFont readingBold16(&reading_serif_bold_16);
+// The same Noto Serif again, four sizes for LEARN's cards: a one-word answer
+// large, a definition small. Subset wider than the reading cuts (Latin-1 plus
+// Œ œ Ÿ, curly quotes, dashes and the ellipsis) because Dutch and French cards
+// carry them and Jersey carries no accents at all.
+EpdFont cardSerif12(&card_serif_12);
+EpdFont cardSerif16(&card_serif_16);
+EpdFont cardSerif22(&card_serif_22);
+EpdFont cardSerif32(&card_serif_32);
 EpdFont instrument10(&instrument_10);
 EpdFont instrument13(&instrument_13);
 EpdFont instrument24(&instrument_24);
@@ -69,6 +81,10 @@ EpdFontFamily readingSmallFamily(11, &reading11);
 EpdFontFamily readingFamily(14, &reading14);
 EpdFontFamily readingBoldSmallFamily(12, &readingBold12);
 EpdFontFamily readingBoldFamily(16, &readingBold16);
+EpdFontFamily cardSerif12Family(12, &cardSerif12);
+EpdFontFamily cardSerif16Family(16, &cardSerif16);
+EpdFontFamily cardSerif22Family(22, &cardSerif22);
+EpdFontFamily cardSerif32Family(32, &cardSerif32);
 EpdFontFamily serifTileFamily(13, &instrument13);
 EpdFontFamily serifSmallFamily(10, &instrument10);
 EpdFontFamily serifTitleFamily(24, &instrument24);
@@ -144,6 +160,10 @@ void verifyCutMetrics() {
       {"reading_serif_14", &reading_serif_14, &readingFamily, &toybox::kReadingCut},
       {"reading_serif_bold_12", &reading_serif_bold_12, &readingBoldSmallFamily, &toybox::kReadingBoldSmallCut},
       {"reading_serif_bold_16", &reading_serif_bold_16, &readingBoldFamily, &toybox::kReadingBoldCut},
+      {"card_serif_12", &card_serif_12, &cardSerif12Family, &toybox::kCardSerif12Cut},
+      {"card_serif_16", &card_serif_16, &cardSerif16Family, &toybox::kCardSerif16Cut},
+      {"card_serif_22", &card_serif_22, &cardSerif22Family, &toybox::kCardSerif22Cut},
+      {"card_serif_32", &card_serif_32, &cardSerif32Family, &toybox::kCardSerif32Cut},
   };
   for (const Pair& pair : pairs) {
     const EpdGlyph* glyph = pair.family->getGlyph('H');
@@ -182,6 +202,10 @@ void ensureFonts(GfxRenderer& renderer) {
   renderer.insertFont(kSerifTileFontId, serifTileFamily);
   renderer.insertFont(kSerifSmallFontId, serifSmallFamily);
   renderer.insertFont(kSerifTitleFontId, serifTitleFamily);
+  renderer.insertFont(kCardSerif12FontId, cardSerif12Family);
+  renderer.insertFont(kCardSerif16FontId, cardSerif16Family);
+  renderer.insertFont(kCardSerif22FontId, cardSerif22Family);
+  renderer.insertFont(kCardSerif32FontId, cardSerif32Family);
   registered = true;
 }
 

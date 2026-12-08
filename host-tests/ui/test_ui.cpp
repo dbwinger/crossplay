@@ -34,6 +34,8 @@
 #include "../../src/apps_local/instapaper/InstapaperScreens.h"
 #include "../../src/apps_local/jaipur/JaipurScreens.h"
 #include "../../src/apps_local/knucklebones/KnucklebonesScreens.h"
+#include "../../src/apps_local/learn/LearnKeyboard.h"
+#include "../../src/apps_local/learn/LearnScreens.h"
 #include "../../src/apps_local/link/LinkScreens.h"
 #include "../../src/apps_local/minesweeper/MinesweeperScreens.h"
 #include "../../src/apps_local/murdle/MurdleScreens.h"
@@ -18100,7 +18102,777 @@ void testReadingStatsTitlesFitTheirBox() {
   }
 }
 
+// --- LEARN ------------------------------------------------------------------
+
+namespace learntest {
+
+void accentPageTypesAndErasesAccents() {
+  learnkb::KeyboardState s;
+  std::string t;
+  CHECK(learnkb::applyKey(s, t, learnkb::kKeyAccents, 64) == learnkb::KeyResult::Relayout);
+  CHECK(s.page == learnkb::Page::Accents);
+  const fui::KeyboardLayout& layout = learnkb::layoutFor(s);
+  int letters = 0;
+  for (int r = 0; r < layout.rowCount; ++r) {
+    for (int k = 0; k < layout.rows[r].count; ++k) {
+      if (fui::keyboardOutputFor(layout, layout.rows[r].keys[k].value)) ++letters;
+    }
+  }
+  CHECK(letters == 25 + 1);
+  CHECK(learnkb::applyKey(s, t, 2000, 64) == learnkb::KeyResult::Edited);
+  CHECK(t == "\xc3\xa9");
+  CHECK(learnkb::applyKey(s, t, fui::QWERTY_KEY_BACKSPACE, 64) == learnkb::KeyResult::Edited && t.empty());
+  CHECK(learnkb::applyKey(s, t, learnkb::kKeyAccents, 64) == learnkb::KeyResult::Relayout &&
+        s.page == learnkb::Page::Letters);
+}
+
+void lettersPageHasTheAccentKeyBesideMode() {
+  learnkb::KeyboardState s;
+  const fui::KeyboardLayout& layout = learnkb::layoutFor(s);
+  const fui::KeyboardRow& bottom = layout.rows[layout.rowCount - 1];
+  CHECK(bottom.count >= 2);
+  CHECK(bottom.keys[0].value == fui::QWERTY_KEY_MODE && bottom.keys[1].value == learnkb::kKeyAccents);
+  std::string t;
+  CHECK(learnkb::applyKey(s, t, fui::QWERTY_KEY_ENTER, 64) == learnkb::KeyResult::Submit);
+}
+
+void shiftedAccentPageGivesCapitals() {
+  learnkb::KeyboardState s;
+  std::string t;
+  learnkb::applyKey(s, t, learnkb::kKeyAccents, 64);
+  learnkb::applyKey(s, t, fui::QWERTY_KEY_SHIFT, 64);
+  CHECK(learnkb::applyKey(s, t, 2022, 64) == learnkb::KeyResult::Edited);
+  CHECK(t == "\xc5\x92");  // the 23rd accent, oe ligature, capital
+  CHECK(!s.shifted);
+}
+
+template <typename Model>
+void renderQuiz(Rendered& out, const Model& model, void (*build)(toybox::Screen&, const Model&)) {
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  build(screen, model);
+}
+
+std::vector<int> quizReachable(Rendered& out) {
+  std::vector<int> found;
+  for (int y = 2; y < 800; y += 7) {
+    for (int x = 2; x < 480; x += 7) {
+      const fui::ActionEvent event = out.tap(x, y);
+      if (event.action == fui::NO_ACTION) continue;
+      bool seen = false;
+      for (const int a : found) seen = seen || a == static_cast<int>(event.action);
+      if (!seen) found.push_back(static_cast<int>(event.action));
+    }
+  }
+  return found;
+}
+
+bool quizCan(const std::vector<int>& actions, const int action) {
+  for (const int a : actions) {
+    if (a == action) return true;
+  }
+  return false;
+}
+
+void deckListOpensDecksAndPages() {
+  learnui::DeckListModel model;
+  model.rowCount = 3;
+  model.rows[0] = {"Capitals", "8/8"};
+  model.rows[1] = {"Dutch", "12/42"};
+  model.rows[2] = {
+      "Fran\xc3\xa7"
+      "ais",
+      ""};
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildDeckList);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(!out.interactions.overflowed());
+  CHECK(quizCan(can, learnui::ActionOpenDeck) && quizCan(can, learnui::ActionNewDeck));
+  CHECK(!quizCan(can, learnui::ActionPage));
+  CHECK(drewText(out, "12/42") && drewText(out, "NEW DECK"));
+
+  model.pageCount = 2;
+  Rendered paged;
+  renderQuiz(paged, model, &learnui::buildDeckList);
+  CHECK(quizCan(quizReachable(paged), learnui::ActionPage));
+}
+
+void deckScreenOffersWhatTheDeckAllows() {
+  learnui::DeckModel empty;
+  empty.name = "Dutch";
+  Rendered a;
+  renderQuiz(a, empty, &learnui::buildDeck);
+  std::vector<int> can = quizReachable(a);
+  CHECK(drewText(a, "NO CARDS YET") && !quizCan(can, learnui::ActionStudy));
+  CHECK(quizCan(can, learnui::ActionCards) && quizCan(can, learnui::ActionRename) &&
+        quizCan(can, learnui::ActionDeleteDeck));
+
+  learnui::DeckModel going = empty;
+  going.total = 42;
+  going.learned = 12;
+  going.hasProgress = true;
+  Rendered b;
+  renderQuiz(b, going, &learnui::buildDeck);
+  CHECK(drewText(b, "CONTINUE") && drewText(b, "12 OF 42 LEARNED") && quizCan(quizReachable(b), learnui::ActionStudy));
+
+  learnui::DeckModel done = going;
+  done.learned = 42;
+  done.complete = true;
+  Rendered c;
+  renderQuiz(c, done, &learnui::buildDeck);
+  can = quizReachable(c);
+  CHECK(drewText(c, "ALL LEARNED") && quizCan(can, learnui::ActionRestart) && !quizCan(can, learnui::ActionStudy));
+
+  learnui::DeckModel locked = going;
+  locked.readOnly = true;
+  Rendered d;
+  renderQuiz(d, locked, &learnui::buildDeck);
+  can = quizReachable(d);
+  CHECK(drewText(d, "CAN'T EDIT") && !quizCan(can, learnui::ActionRename) && !quizCan(can, learnui::ActionDeleteDeck));
+}
+
+void cardListAddsUnlessReadOnly() {
+  learnui::CardListModel model;
+  model.title = "Dutch";
+  model.total = 2;
+  model.rowCount = 2;
+  model.rows[0] = {"\xc3\xa9\xc3\xa9n", "one"};
+  model.rows[1] = {"huis", "house"};
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildCardList);
+  std::vector<int> can = quizReachable(out);
+  CHECK(!out.interactions.overflowed());
+  CHECK(quizCan(can, learnui::ActionOpenCard) && quizCan(can, learnui::ActionAddCard));
+  model.readOnly = true;
+  Rendered locked;
+  renderQuiz(locked, model, &learnui::buildCardList);
+  can = quizReachable(locked);
+  CHECK(!quizCan(can, learnui::ActionAddCard) && !quizCan(can, learnui::ActionOpenCard));
+}
+
+void editorStaysAboveTheKeyboard() {
+  learnui::EditorModel model;
+  model.isNew = true;
+  model.term = "huis";
+  model.definition = "";
+  model.definitionMissing = true;
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildEditor);
+  std::vector<int> can = quizReachable(out);
+  CHECK(quizCan(can, learnui::ActionFocusTerm) && quizCan(can, learnui::ActionFocusDefinition) &&
+        quizCan(can, learnui::ActionSave) && !quizCan(can, learnui::ActionDeleteCard));
+  CHECK(drewText(out, "NEW CARD") && drewText(out, "REQUIRED"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+  for (const fui::Rect& f : out.target.fills) CHECK(f.bottom() <= model.keyboardTop);
+
+  model.isNew = false;
+  Rendered editing;
+  renderQuiz(editing, model, &learnui::buildEditor);
+  CHECK(drewText(editing, "EDIT CARD") && quizCan(quizReachable(editing), learnui::ActionDeleteCard));
+}
+
+void editorSaysWhySaveFailed() {
+  learnui::EditorModel model;
+  model.isNew = false;
+  model.term = "huis";
+  model.definition = "house";
+  model.error = "COULDN'T SAVE";
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildEditor);
+  CHECK(drewText(out, "COULDN'T SAVE"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+}
+
+void nameScreenSaysWhatIsWrong() {
+  learnui::NameModel model;
+  model.title = "NEW DECK";
+  model.name = "capitals";
+  model.error = "NAME TAKEN";
+  model.keyboardTop = 520;
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildName);
+  CHECK(drewText(out, "NAME TAKEN") && drewText(out, "NEW DECK"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= model.keyboardTop);
+}
+
+void confirmAsksAndOffersBothWays() {
+  learnui::ConfirmModel model;
+  model.question = "DELETE DUTCH? 2 CARDS";
+  model.confirmLabel = "DELETE";
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildConfirm);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "DELETE DUTCH? 2 CARDS"));
+  CHECK(quizCan(can, learnui::ActionConfirm) && quizCan(can, learnui::ActionCancel));
+}
+
+// --- LEARN: text that fits ----------------------------------------------------------
+
+struct FakeRung {
+  int id;
+  int16_t cell;
+  int16_t line;
+};
+constexpr FakeRung kFakeRungs[] = {{100, 20, 92}, {101, 14, 63}, {102, 9, 42}, {103, 8, 40}, {104, 6, 31}};
+const int kFakeRungIds[] = {100, 101, 102, 103, 104};
+
+void bindFakeRung(void* ctx, const int id) {
+  auto* t = static_cast<FakeTarget*>(ctx);
+  for (const FakeRung& r : kFakeRungs) {
+    if (r.id != id) continue;
+    t->fontWidths.erase(
+        std::remove_if(t->fontWidths.begin(), t->fontWidths.end(),
+                       [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
+        t->fontWidths.end());
+    t->fontLines.erase(
+        std::remove_if(t->fontLines.begin(), t->fontLines.end(),
+                       [](const std::pair<fui::FontId, int16_t>& e) { return e.first == fui::FONT_SLOT_BODY; }),
+        t->fontLines.end());
+    t->fontWidths.push_back({fui::FONT_SLOT_BODY, r.cell});
+    t->fontLines.push_back({fui::FONT_SLOT_BODY, r.line});
+  }
+}
+
+learnui::FitLadder fakeLadder(FakeTarget& t) {
+  learnui::FitLadder l;
+  l.fonts = kFakeRungIds;
+  l.count = 5;
+  l.restore = 103;
+  l.binder = learnui::FontBinder{&t, &bindFakeRung};
+  bindFakeRung(&t, 103);
+  return l;
+}
+
+std::string longWords(const int words) {
+  std::string out;
+  for (int i = 0; i < words; ++i) out += (i ? " " : "") + std::string("word") + std::to_string(i % 10);
+  return out;
+}
+
+std::string drawnText(const FakeTarget& t) {
+  std::string out;
+  for (const auto& run : t.texts) out += run.text;
+  return out;
+}
+
+bool validUtf8(const std::string& s) {
+  size_t i = 0;
+  while (i < s.size()) {
+    const auto c = static_cast<unsigned char>(s[i]);
+    const size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
+    if (n == 0 || i + n > s.size()) return false;
+    for (size_t k = 1; k < n; ++k) {
+      if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
+    }
+    i += n;
+  }
+  return true;
+}
+
+void fitPicksTheLargestThatHoldsIt() {
+  FakeTarget t;
+  const learnui::FitLadder l = fakeLadder(t);
+  const fui::Rect box{20, 100, 440, 300};
+  CHECK(learnui::fitText(t, l, box, "hond", fui::TextAlign::Center) == 0);
+  CHECK(!t.texts.empty() && t.texts.back().line == 92);
+  FakeTarget u;
+  const learnui::FitLadder m = fakeLadder(u);
+  const std::string text = longWords(35);  // ~210 bytes
+  const int rung = learnui::fitText(u, m, box, text.c_str(), fui::TextAlign::Left);
+  CHECK(rung > 0 && rung < 5);
+  CHECK(drawnText(u).find("...") == std::string::npos);
+  for (const auto& run : u.texts) {
+    CHECK(run.rect.y >= box.y && run.rect.y + run.rect.height <= box.y + box.height);
+  }
+}
+
+void fitNeverPicksACutTallerThanTheBox() {
+  FakeTarget t;
+  const learnui::FitLadder l = fakeLadder(t);
+  CHECK(learnui::fitText(t, l, fui::Rect{0, 0, 440, 70}, "lopen", fui::TextAlign::Left) == 1);
+  CHECK(!t.texts.empty() && t.texts.back().line <= 70);
+}
+
+// Final review: a word wider than the box made fitLines report a fit, so the
+// largest cut was chosen and the SDK broke the word mid-word.
+void fitStepsDownForALongWord() {
+  FakeTarget t;
+  const learnui::FitLadder l = fakeLadder(t);
+  const fui::Rect box{0, 0, 300, 400};
+  // 33 letters: 297px at the third rung's 9px cell, too wide at 14 and 20.
+  CHECK(learnui::fitText(t, l, box, "de arbeidsongeschiktheidsverzekering is duur", fui::TextAlign::Left) == 2);
+  const char* options[] = {"arbeidsongeschiktheidsverzekering"};
+  CHECK(learnui::fitAll(t, l, options, 1, 300, 3) == 2);
+}
+
+void fitEllipsizesOnlyAtTheSmallest() {
+  FakeTarget t;
+  t.perCodePoint = true;
+  const learnui::FitLadder l = fakeLadder(t);
+  std::string text;
+  for (int i = 0; i < 400; ++i) text += "\xc3\xa9";  // one unbreakable token of é
+  CHECK(learnui::fitText(t, l, fui::Rect{0, 0, 200, 70}, text.c_str(), fui::TextAlign::Left) == 4);
+  const std::string drawn = drawnText(t);
+  CHECK(drawn.find("...") != std::string::npos);
+  CHECK(validUtf8(drawn));
+}
+
+void fitRestoresTheBodySlot() {
+  FakeTarget t;
+  const learnui::FitLadder l = fakeLadder(t);
+  learnui::fitText(t, l, fui::Rect{0, 0, 400, 300}, "kort", fui::TextAlign::Left);
+  CHECK(t.lineHeight(fui::FONT_SLOT_BODY) == 40);
+}
+
+void fitAllUsesOneSizeForEveryOption() {
+  FakeTarget t;
+  const learnui::FitLadder l = fakeLadder(t);
+  const std::string longer = longWords(25);
+  const char* shortOnly[] = {"a", "bb", "ccc"};
+  const char* mixed[] = {"a", longer.c_str(), "ccc"};
+  const char* alone[] = {longer.c_str()};
+  CHECK(learnui::fitAll(t, l, shortOnly, 3, 400, 3) == 0);
+  const int both = learnui::fitAll(t, l, mixed, 3, 400, 3);
+  CHECK(both > 0 && both == learnui::fitAll(t, l, alone, 1, 400, 3));
+  CHECK(t.lineHeight(fui::FONT_SLOT_BODY) == 40);
+}
+
+// --- LEARN: study screens -----------------------------------------------------------
+
+void renderStudy(Rendered& out, const learnui::StudyModel& model) {
+  const learnui::FitLadder ladder = fakeLadder(out.target);
+  const fui::InputSnapshot noInput{};
+  toybox::Frame frame(out.target, device(), noInput, out.interactions);
+  toybox::Screen screen(frame, toybox::themeTokens());
+  learnui::buildStudy(screen, model, ladder);
+}
+
+learnui::StudyModel asking(const learnui::View view) {
+  learnui::StudyModel m;
+  m.view = view;
+  m.prompt = "the dog";
+  m.answer = "de hond";
+  m.learned = 3;
+  m.total = 10;
+  m.roundNumber = 2;
+  m.roundPos = 3;
+  m.roundSize = 7;
+  return m;
+}
+
+void choiceWrapsLongOptionsAndAllTappable() {
+  learnui::StudyModel m = asking(learnui::View::Choice);
+  const std::string a = longWords(25);
+  const std::string b = longWords(22);
+  const std::string c = longWords(18);
+  const std::string d = longWords(24);
+  m.options[0] = a.c_str();
+  m.options[1] = b.c_str();
+  m.options[2] = c.c_str();
+  m.options[3] = d.c_str();
+  m.optionCount = 4;
+  m.correctOption = 2;
+  Rendered out;
+  renderStudy(out, m);
+  CHECK(!out.interactions.overflowed());
+  std::vector<int> values;
+  for (int y = 2; y < 800; y += 5) {
+    for (int x = 2; x < 480; x += 5) {
+      const fui::ActionEvent e = out.tap(x, y);
+      if (e.action != learnui::ActionChoose) continue;
+      bool seen = false;
+      for (const int v : values) seen = seen || v == e.value;
+      if (!seen) values.push_back(e.value);
+    }
+  }
+  CHECK(values.size() == 4);
+  const std::string drawn = drawnText(out.target);
+  CHECK(drawn.find("...") == std::string::npos);
+  CHECK(drewText(out, "the dog") && drewText(out, "ROUND 2"));
+  for (const auto& run : out.target.texts) CHECK(run.rect.y + run.rect.height <= 800);
+}
+
+// Four 200-byte options can never all fit whole; the prompt must still keep
+// its share of the screen, answered or not.
+void choiceKeepsThePromptWhenOptionsAreHuge() {
+  for (const bool answered : {false, true}) {
+    learnui::StudyModel m = asking(learnui::View::Choice);
+    m.prompt = "le dictionnaire";
+    const std::string huge = longWords(70);
+    for (int i = 0; i < 4; ++i) m.options[i] = huge.c_str();
+    m.optionCount = 4;
+    m.correctOption = 3;
+    m.answered = answered;
+    m.chosen = 0;
+    Rendered out;
+    renderStudy(out, m);
+    const FakeTarget::TextRun* prompt = nullptr;
+    int16_t firstOption = 800;
+    for (const auto& run : out.target.texts) {
+      if (run.text == "le dictionnaire") prompt = &run;
+      if (run.text.rfind("word0", 0) == 0 && run.rect.y < firstOption) firstOption = run.rect.y;
+    }
+    CHECK(prompt != nullptr);
+    if (prompt != nullptr) {
+      CHECK(prompt->rect.y + prompt->rect.height <= firstOption);
+      CHECK(prompt->rect.height >= 31);  // at least a whole line of the smallest cut
+    }
+    int16_t barBottom = 0;
+    for (const fui::Rect& f : out.target.fills) {
+      if (f.height == 8 && f.y > barBottom && f.y < 300) barBottom = static_cast<int16_t>(f.y + f.height);
+    }
+    for (const auto& run : out.target.texts) {
+      if (run.text == "NOT QUITE" || run.text == "PICK ONE") CHECK(run.rect.y >= barBottom);
+    }
+  }
+}
+
+void choiceSaysHoldWhenAnAnswerIsCut() {
+  learnui::StudyModel m = asking(learnui::View::Choice);
+  const std::string huge = longWords(70);
+  for (int i = 0; i < 4; ++i) m.options[i] = huge.c_str();
+  m.optionCount = 4;
+  m.correctOption = 1;
+  Rendered cut;
+  renderStudy(cut, m);
+  CHECK(drewText(cut, "HOLD TO READ"));
+  m.options[0] = m.options[1] = m.options[2] = m.options[3] = "kort";
+  Rendered whole;
+  renderStudy(whole, m);
+  CHECK(!drewText(whole, "HOLD TO READ"));
+}
+
+void peekShowsTheWholeAnswer() {
+  learnui::StudyModel m = asking(learnui::View::Choice);
+  const std::string huge = longWords(30);
+  m.options[0] = huge.c_str();
+  m.optionCount = 1;
+  m.peek = huge.c_str();
+  Rendered out;
+  renderStudy(out, m);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drawnText(out.target).find("...") == std::string::npos && drewText(out, "word9"));
+  CHECK(quizCan(can, learnui::ActionClosePeek) && !quizCan(can, learnui::ActionChoose));
+}
+
+void choiceAnsweredMarksTheRightOne() {
+  learnui::StudyModel m = asking(learnui::View::Choice);
+  m.options[0] = "de kat";
+  m.options[1] = "de hond";
+  m.optionCount = 2;
+  m.correctOption = 1;
+  m.answered = true;
+  m.chosen = 0;
+  Rendered out;
+  renderStudy(out, m);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "NOT QUITE") && quizCan(can, learnui::ActionNext));
+}
+
+void writtenOffersOverrideAfterAMiss() {
+  learnui::StudyModel m = asking(learnui::View::Written);
+  m.answered = true;
+  m.correct = false;
+  m.canOverride = true;
+  m.typed = "de hont";
+  Rendered out;
+  renderStudy(out, m);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "NOT QUITE") && drewText(out, "THE ANSWER") && drewText(out, "de hond"));
+  CHECK(quizCan(can, learnui::ActionOverride) && quizCan(can, learnui::ActionNext));
+  m.canOverride = false;
+  Rendered plain;
+  renderStudy(plain, m);
+  CHECK(!quizCan(quizReachable(plain), learnui::ActionOverride));
+}
+
+void writtenRetypeKeepsTheKeyboard() {
+  learnui::StudyModel m = asking(learnui::View::Written);
+  m.answered = true;
+  m.retyping = true;
+  m.keyboardTop = 520;
+  m.typed = "de h";
+  Rendered out;
+  renderStudy(out, m);
+  CHECK(drewText(out, "TYPE IT CORRECTLY") && drewText(out, "de hond"));
+  CHECK(!quizCan(quizReachable(out), learnui::ActionNext));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= m.keyboardTop);
+}
+
+// A Bluetooth keyboard is typing: no on-screen keyboard, and one key brings back the accent page.
+void writtenWithAHardwareKeyboardOffersAccents() {
+  learnui::StudyModel m = asking(learnui::View::Written);
+  const std::string prompt = longWords(30).substr(0, 200);
+  const std::string typed(64, 'w');
+  m.prompt = prompt.c_str();
+  m.typed = typed.c_str();
+  m.accentKey = true;
+  Rendered out;
+  renderStudy(out, m);
+  CHECK(quizCan(quizReachable(out), learnui::ActionAccents));
+  CHECK(drewText(out, "ACCENTS"));  // the button face is ASCII only: "ÁÉ" would draw blank
+  int accentTop = 800;
+  for (int y = 2; y < 800 && accentTop == 800; y += 2) {
+    for (int x = 2; x < 480; x += 7) {
+      if (out.tap(x, y).action == learnui::ActionAccents) {
+        accentTop = y;
+        break;
+      }
+    }
+  }
+  CHECK(accentTop > 400 && accentTop < 800);
+  for (const auto& run : out.target.texts) {
+    if (run.rect.y < accentTop - 2) CHECK(run.rect.bottom() <= accentTop);
+  }
+  m.answered = true;
+  m.correct = true;
+  Rendered answered;
+  renderStudy(answered, m);
+  CHECK(!quizCan(quizReachable(answered), learnui::ActionAccents));
+}
+
+void writtenShowsTheTailOfALongAnswer() {
+  learnui::StudyModel m = asking(learnui::View::Written);
+  m.keyboardTop = 520;
+  std::string typed = longWords(40) + " LASTWORD";
+  m.typed = typed.c_str();
+  Rendered out;
+  renderStudy(out, m);
+  CHECK(drawnText(out.target).find("LASTWORD") != std::string::npos);
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= m.keyboardTop);
+}
+
+void trueFalseOffersBothAndShowsTheAnswerWhenFalse() {
+  learnui::StudyModel m = asking(learnui::View::TrueFalse);
+  m.candidate = "de kat";
+  m.candidateTrue = false;
+  Rendered out;
+  renderStudy(out, m);
+  std::vector<int> can = quizReachable(out);
+  CHECK(quizCan(can, learnui::ActionTrue) && quizCan(can, learnui::ActionFalse) && drewText(out, "de kat"));
+  CHECK(!drewText(out, "de hond"));
+  m.answered = true;
+  m.correct = true;
+  Rendered done;
+  renderStudy(done, m);
+  can = quizReachable(done);
+  CHECK(drewText(done, "de hond") && quizCan(can, learnui::ActionNext) && !quizCan(can, learnui::ActionTrue));
+}
+
+void flipShowsAnswerOnlyWhenFlipped() {
+  learnui::StudyModel m = asking(learnui::View::Flip);
+  Rendered out;
+  renderStudy(out, m);
+  std::vector<int> can = quizReachable(out);
+  CHECK(!drewText(out, "de hond") && quizCan(can, learnui::ActionFlip) && !quizCan(can, learnui::ActionGotIt));
+  m.flipped = true;
+  Rendered flipped;
+  renderStudy(flipped, m);
+  can = quizReachable(flipped);
+  CHECK(drewText(flipped, "de hond") && quizCan(can, learnui::ActionGotIt) &&
+        quizCan(can, learnui::ActionStillLearning));
+}
+
+void recapListsTheRoundWithCounts() {
+  learnui::StudyModel m;
+  m.view = learnui::View::Recap;
+  m.roundNumber = 4;
+  m.firstTry = 5;
+  m.roundSize = 7;
+  m.learned = 3;
+  m.total = 10;
+  m.recapCount = 7;
+  const char* names[] = {"een", "twee", "drie", "vier", "vijf", "zes", "zeven"};
+  for (int i = 0; i < 7; ++i) {
+    m.recap[i].text = names[i];
+    m.recap[i].mc = 9;
+    m.recap[i].written = 3;
+  }
+  m.recap[2].learnedNow = true;
+  Rendered out;
+  renderStudy(out, m);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "ROUND 4") && drewText(out, "5 OF 7 RIGHT FIRST TRY") && drewText(out, "9/15  3/7"));
+  CHECK(drewText(out, "LEARNED!") && drewText(out, "zeven"));
+  CHECK(quizCan(can, learnui::ActionNextRound) && quizCan(can, learnui::ActionBackToDeck));
+  m.recapCount = 20;
+  for (int i = 7; i < 20; ++i) m.recap[i].text = "nog een kaart";
+  Rendered full;
+  renderStudy(full, m);
+  CHECK(!full.interactions.overflowed());
+  for (const auto& run : full.target.texts) CHECK(run.rect.bottom() <= 800);
+}
+
+void finishCelebratesAndOffersRestart() {
+  learnui::StudyModel m;
+  m.view = learnui::View::Finish;
+  m.total = 10;
+  m.learned = 10;
+  m.rounds = 12;
+  m.answeredCount = 340;
+  m.right = 300;
+  m.bestStreak = 17;
+  Rendered out;
+  renderStudy(out, m);
+  const std::vector<int> can = quizReachable(out);
+  CHECK(drewText(out, "DECK LEARNED") && drewText(out, "BEST STREAK 17") && drewText(out, "88% RIGHT"));
+  CHECK(quizCan(can, learnui::ActionRestart) && quizCan(can, learnui::ActionBackToDeck));
+  CHECK(out.target.lines.size() >= 8);
+}
+
+void streakShowsFromThree() {
+  learnui::StudyModel m = asking(learnui::View::Flip);
+  m.streak = 2;
+  Rendered a;
+  renderStudy(a, m);
+  CHECK(!drewText(a, "STREAK"));
+  m.streak = 3;
+  Rendered b;
+  renderStudy(b, m);
+  CHECK(drewText(b, "STREAK 3"));
+  m.streak = 10;
+  m.view = learnui::View::Written;
+  m.answered = true;
+  m.correct = true;
+  Rendered c;
+  renderStudy(c, m);
+  CHECK(drewText(c, "STREAK 10!"));
+}
+
+// --- LEARN: settings, deck and card list --------------------------------------------
+
+std::vector<int> valuesFor(Rendered& out, const fui::ActionId action) {
+  std::vector<int> values;
+  for (int y = 2; y < 800; y += 4) {
+    for (int x = 2; x < 480; x += 4) {
+      const fui::ActionEvent e = out.tap(x, y);
+      if (e.action != action) continue;
+      bool seen = false;
+      for (const int v : values) seen = seen || v == e.value;
+      if (!seen) values.push_back(e.value);
+    }
+  }
+  return values;
+}
+
+void settingsRowsToggleAndCycle() {
+  learnui::SettingsModel m;
+  m.deckName = "Dutch";
+  Rendered out;
+  renderQuiz(out, m, &learnui::buildSettings);
+  CHECK(!out.interactions.overflowed());
+  const std::vector<int> rows = valuesFor(out, learnui::ActionSetting);
+  for (int id = 0; id <= static_cast<int>(learnui::SettingId::Override); ++id) {
+    bool found = false;
+    for (const int v : rows) found = found || v == id;
+    CHECK(found);
+  }
+  const std::vector<int> steps = valuesFor(out, learnui::ActionGoalStep);
+  CHECK(steps.size() == 4);
+  CHECK(drewText(out, "MULTIPLE CHOICE") && drewText(out, "TERM") && drewText(out, "15") && drewText(out, "7"));
+  CHECK(quizCan(quizReachable(out), learnui::ActionBackToDeck));
+  for (const auto& run : out.target.texts) CHECK(run.rect.bottom() <= 800);
+}
+
+void settingsSaysWhyTheLastTypeStays() {
+  learnui::SettingsModel m;
+  m.deckName = "Dutch";
+  m.refused = true;
+  Rendered out;
+  renderQuiz(out, m, &learnui::buildSettings);
+  CHECK(drewText(out, "KEEP AT LEAST ONE TYPE"));
+  // Final review: the warning used to squeeze the last row to 17px.
+  for (const auto& run : out.target.texts) {
+    if (run.text == "WRITTEN GOAL") CHECK(run.rect.height >= 38);
+  }
+}
+
+void deckPageOffersSettings() {
+  learnui::DeckModel m;
+  m.name = "Dutch";
+  m.total = 4;
+  Rendered out;
+  renderQuiz(out, m, &learnui::buildDeck);
+  CHECK(quizCan(quizReachable(out), learnui::ActionSettings));
+  m.readOnly = true;
+  Rendered locked;
+  renderQuiz(locked, m, &learnui::buildDeck);
+  CHECK(quizCan(quizReachable(locked), learnui::ActionSettings));
+}
+
+void cardListShowsCounts() {
+  learnui::CardListModel model;
+  model.title = "Dutch";
+  model.total = 2;
+  model.rowCount = 2;
+  model.rows[0] = {"huis", "house", "9/15  3/7"};
+  model.rows[1] = {"kat", "cat", "LEARNED"};
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildCardList);
+  CHECK(drewText(out, "9/15  3/7") && drewText(out, "LEARNED"));
+}
+
+void deckListHidesNewDeckWhenItCannotWrite() {
+  learnui::DeckListModel model;
+  model.notice = "COULDN'T MOVE THE QUIZ FOLDER";
+  model.canCreate = false;
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildDeckList);
+  CHECK(drewText(out, "COULDN'T MOVE") && !quizCan(quizReachable(out), learnui::ActionNewDeck));
+}
+
+void deckListShowsANotice() {
+  learnui::DeckListModel model;
+  model.rowCount = 1;
+  model.rows[0] = {"Dutch", "1/2"};
+  model.notice = "OLD DECKS ARE IN THE QUIZ FOLDER";
+  Rendered out;
+  renderQuiz(out, model, &learnui::buildDeckList);
+  CHECK(drewText(out, "OLD DECKS ARE IN THE QUIZ FOLDER") && quizCan(quizReachable(out), learnui::ActionOpenDeck));
+}
+
+}  // namespace learntest
+
 int main() {
+  learntest::accentPageTypesAndErasesAccents();
+  learntest::lettersPageHasTheAccentKeyBesideMode();
+  learntest::shiftedAccentPageGivesCapitals();
+  learntest::deckListOpensDecksAndPages();
+  learntest::deckScreenOffersWhatTheDeckAllows();
+  learntest::cardListAddsUnlessReadOnly();
+  learntest::editorStaysAboveTheKeyboard();
+  learntest::editorSaysWhySaveFailed();
+  learntest::nameScreenSaysWhatIsWrong();
+  learntest::confirmAsksAndOffersBothWays();
+  learntest::fitPicksTheLargestThatHoldsIt();
+  learntest::fitEllipsizesOnlyAtTheSmallest();
+  learntest::fitNeverPicksACutTallerThanTheBox();
+  learntest::fitRestoresTheBodySlot();
+  learntest::fitAllUsesOneSizeForEveryOption();
+  learntest::choiceWrapsLongOptionsAndAllTappable();
+  learntest::choiceAnsweredMarksTheRightOne();
+  learntest::choiceKeepsThePromptWhenOptionsAreHuge();
+  learntest::choiceSaysHoldWhenAnAnswerIsCut();
+  learntest::peekShowsTheWholeAnswer();
+  learntest::writtenOffersOverrideAfterAMiss();
+  learntest::writtenRetypeKeepsTheKeyboard();
+  learntest::writtenWithAHardwareKeyboardOffersAccents();
+  learntest::writtenShowsTheTailOfALongAnswer();
+  learntest::trueFalseOffersBothAndShowsTheAnswerWhenFalse();
+  learntest::flipShowsAnswerOnlyWhenFlipped();
+  learntest::recapListsTheRoundWithCounts();
+  learntest::finishCelebratesAndOffersRestart();
+  learntest::streakShowsFromThree();
+  learntest::settingsRowsToggleAndCycle();
+  learntest::settingsSaysWhyTheLastTypeStays();
+  learntest::deckPageOffersSettings();
+  learntest::cardListShowsCounts();
+  learntest::deckListShowsANotice();
+  learntest::deckListHidesNewDeckWhenItCannotWrite();
+  learntest::fitStepsDownForALongWord();
   weathertest::mainDrawsTheWeekAndOnlyTheGearIsTappable();
   weathertest::mainSaysWhatTheRadioDidAndWhenInFull();
   weathertest::mainDrawsOnlyTheDaysItHas();

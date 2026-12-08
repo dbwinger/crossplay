@@ -15,6 +15,9 @@
 #include "settings/SettingsSection.h"
 #include "util/ScreenshotInfo.h"
 
+namespace bleturner {
+struct TypedKey;
+}
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
@@ -162,6 +165,10 @@ class ActivityManager {
   bool remoteClick(RemoteButton button);
   // Home is in front and has painted a frame of its own (not one left from the screen before).
   bool isForegroundHomeShown() const;
+  // A screen that takes a Bluetooth keyboard is in front and has painted a frame of its own.
+  bool isForegroundTypingShown() const;
+  // A key from a Bluetooth keyboard, for that screen. False when none is in front or it did not take it.
+  bool typeKey(const bleturner::TypedKey& key);
   uint32_t visit() const { return screenVisit; }
   bool remoteTurn(bool forward, bool chapter);
   // A remote button mapped to the reader menu (true) or to a new clipping (false).

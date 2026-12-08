@@ -32,6 +32,8 @@ struct KeyPress {
   uint8_t keycode = 0;
   uint8_t mods = 0;
   bool pressed = true;
+  char ch = 0;  // printable ASCII with Shift applied, else 0
+  TypedSpecial special = TypedSpecial::None;
 };
 
 bool compiledIn();
@@ -52,6 +54,9 @@ void poll();
 bool popRaw(RawEdge& out);
 bool popKey(KeyPress& out);
 bool armBondedReconnect(uint8_t policy, const char* priorityAddr);
+// Reconnect whichever bonded device advertises first (the Typing scene: the chosen remote may be a
+// page turner, and the keyboard another bond).
+bool armAnyBondedReconnect();
 Peer linked();
 // durationMs 0 stops a scan.
 void scan(uint32_t durationMs);
@@ -59,6 +64,7 @@ bool connect(const char* addr);
 void disconnect();
 void forget(const char* addr);
 bool takeConnectFailure(char* out, size_t outLen);
+bool takePairingPasskey(uint32_t& out);
 uint8_t bondCount();
 Peer bond(uint8_t index);
 uint8_t foundCount();

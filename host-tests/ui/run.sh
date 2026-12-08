@@ -31,7 +31,7 @@ mkdir -p "$BUILD_DIR"
 # -Wformat-truncation is a middle-end warning and every suite here compiles
 # at -O0, where it reports nothing at all. See host-tests/fmtwidth/check_widths.py.
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Wno-comment \
-  -I"$SDK/include" -I"$ICONS/include" \
+  -I"$SDK/include" -I"$ICONS/include" -I../../lib/Utf8 \
   "$SDK/src/FreeInkUI.cpp" \
   ../../src/apps_local/battleship/BattleshipScreens.cpp \
   ../../src/apps_local/ShelfScreen.cpp \
@@ -75,6 +75,10 @@ mkdir -p "$BUILD_DIR"
   ../../src/apps_local/player/PlayerAvatar.cpp \
   ../../src/apps_local/player/PlayerName.cpp \
   ../../src/apps_local/player/PlayerScreen.cpp \
+  ../../src/apps_local/learn/LearnCore.cpp \
+  ../../src/apps_local/learn/LearnKeyboard.cpp \
+  ../../src/apps_local/learn/LearnScreens.cpp \
+  ../../lib/Utf8/Utf8.cpp \
   ../../src/apps_local/study/StudyScreens.cpp \
   ../../src/apps_local/sudoku/SudokuCore.cpp \
   ../../src/apps_local/wavelength/WavelengthCore.cpp \

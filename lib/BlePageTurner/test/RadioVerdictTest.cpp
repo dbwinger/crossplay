@@ -151,6 +151,52 @@ TEST(RadioVerdictTest, Table) {
   }
 }
 
+// A screen that types (LEARN) in front with its frame painted and a device chosen.
+RadioInputs typing(const Phase phase) {
+  RadioInputs in = reading(phase);
+  in.where = Where::Typing;
+  return in;
+}
+
+template <typename F>
+RadioInputs typingWith(const Phase phase, F change) {
+  RadioInputs in = typing(phase);
+  change(in);
+  return in;
+}
+
+TEST(RadioVerdictTest, TypingScene) {
+  const Row rows[] = {
+      {"typing: shown", typing(Phase::Idle), Why::Ok},
+      {"typing: nothing chosen", typingWith(Phase::Idle, [](RadioInputs& i) { i.hasBond = false; }), Why::NoBond},
+      {"typing: wifi on", typingWith(Phase::Idle, [](RadioInputs& i) { i.wifiOn = true; }), Why::WifiOn},
+      {"typing: not painted", typingWith(Phase::Idle, [](RadioInputs& i) { i.pageShown = false; }), Why::PageNotShown},
+      {"typing: idle-stopped", typingWith(Phase::Idle, [](RadioInputs& i) { i.idleStopped = true; }), Why::IdleNoLink},
+      {"typing: a book's index is not its business",
+       typingWith(Phase::Idle, [](RadioInputs& i) { i.bookIndexing = true; }), Why::Ok},
+      {"typing: nor a chapter build's hold", typingWith(Phase::Idle, [](RadioInputs& i) { i.heldForBuild = true; }),
+       Why::Ok},
+      {"typing: turned off", typingWith(Phase::Idle, [](RadioInputs& i) { i.enabled = false; }), Why::Off},
+      {"typing: card busy", typingWith(Phase::Idle, [](RadioInputs& i) { i.storageBusy = true; }), Why::StorageBusy},
+      // No book to restart into: a heap the stack cannot take is low, never in pieces.
+      {"typing start: bytes but no block",
+       typingWith(Phase::BeforeStart, [](RadioInputs& i) { i.heap = {81920, 16384}; }), Why::HeapLow},
+      {"typing start: too few bytes", typingWith(Phase::BeforeStart, [](RadioInputs& i) { i.heap = {40000, 32768}; }),
+       Why::HeapLow},
+      {"typing start: fits", typing(Phase::BeforeStart), Why::Ok},
+      {"typing started: block taken", typingWith(Phase::JustStarted, [](RadioInputs& i) { i.heap = {50000, 16384}; }),
+       Why::HeapLow},
+      {"typing running: wifi stops it", typingWith(Phase::Running, [](RadioInputs& i) { i.wifiOn = true; }),
+       Why::WifiOn},
+      {"reader running: wifi is not its business", with(Phase::Running, [](RadioInputs& i) { i.wifiOn = true; }),
+       Why::Ok},
+      {"reader idle: wifi is not its business", with(Phase::Idle, [](RadioInputs& i) { i.wifiOn = true; }), Why::Ok},
+  };
+  for (const Row& row : rows) {
+    EXPECT_EQ(static_cast<int>(radioVerdict(row.in)), static_cast<int>(row.want)) << row.name;
+  }
+}
+
 // The numbers a user sees: changing one changes behaviour on the device.
 TEST(RadioVerdictTest, Thresholds) {
   EXPECT_EQ(kMinimumFreeBytes, 65536u);

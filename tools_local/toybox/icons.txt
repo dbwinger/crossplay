@@ -90,6 +90,12 @@ unreadable  = eye-off
 # (memory is the mechanism too, and it is mush at 32px).
 study       = languages
 
+# LEARN, the Knowt-style flashcards. The owner picked graduation-cap. It was
+# rejected for STUDY above as too close to the chess crown at 32px, but the
+# crown is on the Games row and LEARN is on the Apps row, so the two never sit
+# side by side. Spliced into ToyboxIcons.h by hand per the warning at the top.
+learn       = graduation-cap
+
 # D&Diagrams. A folded map is the only silhouette on the shelf built
 # from a zigzag, so it cannot be confused with the crown, hull, grid, suit,
 # joystick, newspaper or letterforms already there -- and the game is literally

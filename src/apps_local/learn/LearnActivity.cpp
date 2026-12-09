@@ -14,6 +14,7 @@
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
+#include "../wallet/WalletStore.h"
 #include "LearnScreens.h"
 
 namespace fui = freeink::ui;
@@ -363,6 +364,7 @@ void LearnActivity::choose(const int option) {
   // By text, not by card: two cards can share an answer.
   lastCorrect = learn::choiceMatches(study.answerOf(q.options[option], q.dir), study.answerOf(q.card, q.dir));
   study.grade(lastCorrect);
+  pay();
   answered = true;
   requestUpdate();
 }
@@ -373,6 +375,7 @@ void LearnActivity::answerTrueFalse(const bool saysTrue) {
   if (q.type != learn::QType::TrueFalse) return;
   lastCorrect = saysTrue == q.candidateTrue;
   study.grade(lastCorrect);
+  pay();
   answered = true;
   requestUpdate();
 }
@@ -388,6 +391,7 @@ void LearnActivity::selfGrade(const bool gotIt) {
   if (study.phase() != learn::Phase::Asking || answered || !flipped) return;
   lastCorrect = gotIt;
   study.grade(gotIt);
+  pay();
   answered = true;
   requestUpdate();
 }
@@ -408,6 +412,7 @@ void LearnActivity::submitTyped() {
   lastCorrect = learn::gradeTyped(typed, answer, settings.smartGrading);
   showSpelling = lastCorrect && settings.smartGrading && learn::accentsDiffer(typed, answer);
   study.grade(lastCorrect);
+  pay();
   answered = true;
   if (!lastCorrect && settings.retype) {
     // I WAS RIGHT comes first when it is offered; otherwise straight to typing.
@@ -422,9 +427,39 @@ void LearnActivity::submitTyped() {
   requestUpdate();
 }
 
+void LearnActivity::pay() {
+  const learn::Answered& a = study.lastAnswered();
+  if (!a.valid) return;
+  wallet::Wallet& w = wallet_;
+  if (!walletstore::load(w)) return;
+  const int32_t today = walletstore::today();
+  if (a.override) {
+    wallet::recordOverride(w, today);
+  } else {
+    wallet::Answer kind = wallet::Answer::Choice;
+    switch (a.type) {
+      case learn::QType::Flip:
+        kind = wallet::Answer::Flip;
+        break;
+      case learn::QType::Choice:
+        kind = wallet::Answer::Choice;
+        break;
+      case learn::QType::TrueFalse:
+        kind = wallet::Answer::TrueFalse;
+        break;
+      case learn::QType::Written:
+        kind = wallet::Answer::Written;
+        break;
+    }
+    wallet::recordAnswer(w, kind, a.correct, today);
+  }
+  walletstore::save(w);
+}
+
 void LearnActivity::overrideMiss() {
   if (!answered || lastCorrect || !study.canOverride()) return;
   study.overrideLast();
+  pay();
   lastCorrect = true;
   showSpelling = false;
   retypeNext = false;

@@ -734,7 +734,42 @@ void testKeyCommand() {
   CHECK(is(keyCommand(KeyScreen::Browse, enter, 0, true), KeyIntent::None));
 }
 
+
+// --- What each answer was, for the wallet ----------------------------------------
+
+void testGradeReportsType() {
+  const Fixture f(6);
+  Study s;
+  CHECK(!s.lastAnswered().valid);
+  f.start(s, only({QType::Flip}));
+  s.grade(true);
+  const Answered& flip = s.lastAnswered();
+  CHECK(flip.valid && flip.type == QType::Flip && flip.correct && !flip.override);
+  s.next();
+
+  Study w;
+  f.start(w, only({QType::Written}));
+  w.grade(false);
+  const Answered& written = w.lastAnswered();
+  CHECK(written.valid && written.type == QType::Written && !written.correct && !written.override);
+}
+
+void testOverrideReportsWrittenOnce() {
+  const Fixture f(6);
+  Study s;
+  f.start(s, only({QType::Written}));
+  s.grade(false);
+  s.overrideLast();
+  const Answered& a = s.lastAnswered();
+  CHECK(a.valid && a.type == QType::Written && a.correct && a.override);
+  const int right = s.right();
+  s.overrideLast();
+  CHECK(s.right() == right);
+}
+
 int main() {
+  testGradeReportsType();
+  testOverrideReportsWrittenOnce();
   testKeyCommand();
   testFolderPlan();
   testSettingsDefaults();

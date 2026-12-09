@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14,82 C22,52 38,40 52,44 C66,46 78,60 84,80 L48,96 Z" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="58.0" y1="52.0" x2="64.0" y2="58.0" stroke="black" stroke-width="1.5"/>
+  <line x1="62.0" y1="56.0" x2="68.0" y2="62.0" stroke="black" stroke-width="1.5"/>
+  <line x1="66.0" y1="60.0" x2="72.0" y2="66.0" stroke="black" stroke-width="1.5"/>
+  <line x1="70.0" y1="64.0" x2="76.0" y2="70.0" stroke="black" stroke-width="1.5"/>
+  <line x1="74.0" y1="68.0" x2="80.0" y2="74.0" stroke="black" stroke-width="1.5"/>
+  <line x1="78.0" y1="72.0" x2="84.0" y2="78.0" stroke="black" stroke-width="1.5"/>
+  <path d="M28.4,83.2 L28.4,67.2 L48.4,67.2 L48.4,83.2" fill="none" stroke="black" stroke-width="3"/>
+  <polygon points="31.4,83.2 31.4,70.2 45.4,70.2 45.4,83.2" fill="black" stroke="black" stroke-width="1.5"/>
+  <line x1="37.8" y1="84.5" x2="31.4" y2="87.7" stroke="black" stroke-width="1.5"/>
+  <line x1="41.0" y1="86.1" x2="34.6" y2="89.3" stroke="black" stroke-width="1.5"/>
+  <line x1="35.5" y1="84.6" x2="40.6" y2="87.2" stroke="black" stroke-width="1.5"/>
+  <line x1="33.6" y1="85.6" x2="38.7" y2="88.2" stroke="black" stroke-width="1.5"/>
+  <line x1="31.7" y1="86.6" x2="36.8" y2="89.1" stroke="black" stroke-width="1.5"/>
+</svg>

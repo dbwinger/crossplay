@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" stroke-linecap="round" stroke-linejoin="round">
+  <polygon points="59.2,116.0 120.0,146.4 102.4,155.2 41.6,124.8" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="53.6" y1="122.0" x2="57.4" y2="123.9" stroke="black" stroke-width="2.2"/>
+  <line x1="61.0" y1="125.7" x2="64.8" y2="127.6" stroke="black" stroke-width="2.2"/>
+  <line x1="68.3" y1="129.4" x2="72.2" y2="131.3" stroke="black" stroke-width="2.2"/>
+  <line x1="75.7" y1="133.0" x2="79.5" y2="135.0" stroke="black" stroke-width="2.2"/>
+  <line x1="83.0" y1="136.7" x2="86.9" y2="138.6" stroke="black" stroke-width="2.2"/>
+  <line x1="90.4" y1="140.4" x2="94.2" y2="142.3" stroke="black" stroke-width="2.2"/>
+  <line x1="97.8" y1="144.1" x2="101.6" y2="146.0" stroke="black" stroke-width="2.2"/>
+  <line x1="105.1" y1="147.8" x2="109.0" y2="149.7" stroke="black" stroke-width="2.2"/>
+  <polygon points="70.4,113.6 105.6,131.2 105.6,117.2 70.4,99.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="74.8" y1="111.8" x2="74.8" y2="104.8" stroke="black" stroke-width="1.5"/>
+  <line x1="79.2" y1="114.0" x2="79.2" y2="107.0" stroke="black" stroke-width="1.5"/>
+  <line x1="83.6" y1="116.2" x2="83.6" y2="109.2" stroke="black" stroke-width="1.5"/>
+  <line x1="87.9" y1="118.4" x2="87.9" y2="111.4" stroke="black" stroke-width="1.5"/>
+  <line x1="92.3" y1="120.6" x2="92.3" y2="113.6" stroke="black" stroke-width="1.5"/>
+  <line x1="96.7" y1="122.8" x2="96.7" y2="115.8" stroke="black" stroke-width="1.5"/>
+  <line x1="101.1" y1="124.9" x2="101.1" y2="117.9" stroke="black" stroke-width="1.5"/>
+  <polygon points="105.6,131.2 128.0,120.0 128.0,106.0 105.6,117.2" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="108.8" y1="115.6" x2="108.8" y2="129.6" stroke="black" stroke-width="1.5"/>
+  <line x1="112.0" y1="114.0" x2="112.0" y2="128.0" stroke="black" stroke-width="1.5"/>
+  <line x1="115.2" y1="112.4" x2="115.2" y2="126.4" stroke="black" stroke-width="1.5"/>
+  <line x1="118.4" y1="110.8" x2="118.4" y2="124.8" stroke="black" stroke-width="1.5"/>
+  <line x1="121.6" y1="109.2" x2="121.6" y2="123.2" stroke="black" stroke-width="1.5"/>
+  <line x1="124.8" y1="107.6" x2="124.8" y2="121.6" stroke="black" stroke-width="1.5"/>
+  <polygon points="92.8,88.4 128.0,106.0 105.6,117.2 70.4,99.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="127.2,129.6 135.2,129.6 135.2,95.6 127.2,95.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="122.2,95.6 140.2,95.6 138.2,85.6 124.2,85.6" fill="black" stroke="black" stroke-width="1.5"/>
+  <path d="M54.96000000000001,138.51999999999998 L104.96000000000001,127.51999999999998 Q110.96000000000001,125.51999999999998 106.96000000000001,131.51999999999998 L56.96000000000001,142.51999999999998 Z" fill="white" stroke="black" stroke-width="2.2"/>
+  <path d="M78.96000000000001,133.51999999999998 L88.96000000000001,145.51999999999998 L93.96000000000001,144.51999999999998 L88.96000000000001,131.51999999999998 Z" fill="white" stroke="black" stroke-width="1.5"/>
+  <path d="M78.96000000000001,133.51999999999998 L68.96000000000001,123.51999999999998 L73.96000000000001,122.51999999999998 L86.96000000000001,130.51999999999998 Z" fill="white" stroke="black" stroke-width="1.5"/>
+  <path d="M58.96000000000001,138.51999999999998 L54.96000000000001,130.51999999999998 L58.96000000000001,130.51999999999998 L63.96000000000001,136.51999999999998 Z" fill="black" stroke="black" stroke-width="0.8"/>
+</svg>

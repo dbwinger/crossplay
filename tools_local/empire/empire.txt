@@ -1,0 +1,63 @@
+# CAMP TO EMPIRE's sprites, generated into src/apps_local/empire/EmpireArt.h by
+# tools_local/empire/gen_empire_art.sh. Format: alias = svg basename in
+# assets_local/empire/. A line ending in "+mask" also gets <alias>_mask, the
+# drawing's silhouette, which the map paints white first so a building hides
+# whatever stands behind it. "+large" renders at twice the size: the airport,
+# whose canvas covers its 2x2 block.
+empire_campfire = campfire +mask
+empire_hut = hut +mask
+empire_house = house +mask
+empire_farm = farm +mask
+empire_market = market +mask
+empire_shop_a = shop_a +mask
+empire_shop_b = shop_b +mask
+empire_restaurant_a = restaurant_a +mask
+empire_restaurant_b = restaurant_b +mask
+empire_barracks = barracks +mask
+empire_library = library +mask
+empire_mine = mine +mask
+empire_busdepot = busdepot +mask
+empire_bus = bus +mask
+empire_harbor = harbor +mask
+empire_cargo_ship = cargo_ship +mask
+empire_fishing_boat = fishing_boat +mask
+empire_trainstation = trainstation +mask
+empire_train_u = train_u +mask
+empire_train_v = train_v +mask
+empire_university = university +mask
+empire_airport = airport +mask +large
+empire_damage = damage
+empire_water = water
+empire_coast = coast
+empire_sign_bakery = sign_bakery
+empire_sign_cheese = sign_cheese
+empire_sign_tailor = sign_tailor
+empire_sign_blacksmith = sign_blacksmith
+empire_sign_bookshop = sign_bookshop
+empire_sign_toyshop = sign_toyshop
+empire_sign_florist = sign_florist
+empire_sign_butcher = sign_butcher
+empire_sign_cafe = sign_cafe
+empire_sign_pancakes = sign_pancakes
+empire_sign_creperie = sign_creperie
+empire_sign_pizzeria = sign_pizzeria
+empire_sign_fishchips = sign_fishchips
+empire_sign_noodles = sign_noodles
+empire_sign_icecream = sign_icecream
+empire_sign_bistro = sign_bistro
+empire_track_00 = track_00
+empire_track_01 = track_01
+empire_track_02 = track_02
+empire_track_03 = track_03
+empire_track_04 = track_04
+empire_track_05 = track_05
+empire_track_06 = track_06
+empire_track_07 = track_07
+empire_track_08 = track_08
+empire_track_09 = track_09
+empire_track_10 = track_10
+empire_track_11 = track_11
+empire_track_12 = track_12
+empire_track_13 = track_13
+empire_track_14 = track_14
+empire_track_15 = track_15

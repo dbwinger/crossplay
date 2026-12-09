@@ -628,6 +628,7 @@ void Study::grade(const bool correct) {
   }
   if (!wasLearned && st.learned) roundLearned_.push_back(item.card);
   if (left_.empty()) ++rounds_;
+  lastAnswered_ = Answered{true, item.type, correct, false};
 }
 
 void Study::overrideLast() {
@@ -640,6 +641,7 @@ void Study::overrideLast() {
   if (overrideReinsertAt_ >= 0 && overrideReinsertAt_ < static_cast<int>(left_.size())) {
     left_.erase(left_.begin() + overrideReinsertAt_);
   }
+  lastAnswered_ = Answered{true, QType::Written, true, true};
   if (overrideAddedMiss_) {
     for (size_t i = 0; i < roundMissed_.size(); ++i) {
       if (roundMissed_[i] == card) {

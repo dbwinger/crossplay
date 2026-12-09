@@ -21,6 +21,7 @@
 #include "connectfour/ConnectFourActivity.h"
 #include "connections/ConnectionsActivity.h"
 #include "dungeon/DungeonActivity.h"
+#include "empire/EmpireActivity.h"
 #include "forehead/ForeheadActivity.h"
 #include "go/GoActivity.h"
 #include "hackernews/HackerNewsActivity.h"
@@ -85,6 +86,8 @@ constexpr shelf::Item kGames[] = {
     {"HEX", &icon_hex_32, &HexActivity::create},
     {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},
     {"WORDLE", &icon_wordle_32, &WordleActivity::create},
+    // Paid for by LEARN (docs/apps/empire.md). Appended, like RSS, so no row above it moves.
+    {"CAMP TO EMPIRE", &icon_empire_32, &EmpireActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
@@ -394,6 +397,17 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
   }
   return true;
 }
+
+bool openByTitle(const char* title, GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  int folder = -1;
+  int item = -1;
+  if (!findItemByTitle(title, folder, item)) {
+    LOG_ERR("SHELF", "Nothing titled '%s'", title);
+    return false;
+  }
+  return openItem(folder, item, renderer, mappedInput);
+}
+
 
 // A folder's titles, by row, for the conversions in ShelfHidden.h.
 auto titlesOf(const int folder) {

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" stroke-linecap="round" stroke-linejoin="round">
+  <polygon points="33.6,72.0 52.8,81.6 61.4,82.7 61.4,86.7 52.8,87.6 33.6,78.0" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="36.8" y1="73.6" x2="36.8" y2="79.6" stroke="black" stroke-width="1.5"/>
+  <line x1="40.0" y1="75.2" x2="40.0" y2="81.2" stroke="black" stroke-width="1.5"/>
+  <line x1="43.2" y1="76.8" x2="43.2" y2="82.8" stroke="black" stroke-width="1.5"/>
+  <line x1="46.4" y1="78.4" x2="46.4" y2="84.4" stroke="black" stroke-width="1.5"/>
+  <line x1="49.6" y1="80.0" x2="49.6" y2="86.0" stroke="black" stroke-width="1.5"/>
+  <polygon points="40.0,68.8 59.2,78.4 61.4,82.7 52.8,81.6 33.6,72.0" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="36.8,72.6 40.6,74.6 40.6,68.6 36.8,66.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="40.6,74.6 45.1,72.3 45.1,66.3 40.6,68.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="41.3,64.4 45.1,66.3 40.6,68.6 36.8,66.6" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="41.3,74.9 45.1,76.8 45.1,70.8 41.3,68.9" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="45.1,76.8 49.6,74.6 49.6,68.6 45.1,70.8" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="45.8,66.6 49.6,68.6 45.1,70.8 41.3,68.9" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="45.8,77.1 49.6,79.0 49.6,73.0 45.8,71.1" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="49.6,79.0 54.1,76.8 54.1,70.8 49.6,73.0" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="50.2,68.9 54.1,70.8 49.6,73.0 45.8,71.1" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="50.6,79.2 53.8,80.8 53.8,68.8 50.6,67.2" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="53.8,80.8 57.6,78.9 57.6,66.9 53.8,68.8" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="54.4,65.3 57.6,66.9 53.8,68.8 50.6,67.2" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="54.1" y1="67.0" x2="54.1" y2="57.0" stroke="black" stroke-width="1.5"/>
+</svg>

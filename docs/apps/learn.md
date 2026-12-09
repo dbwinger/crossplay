@@ -33,6 +33,16 @@ copied on from a computer. The designs and their reasons:
   reordered. Editing a card's text makes it a new card with counts at zero.
 - On a card with no deck folder at all, Learn writes the sample `Capitals` deck.
 
+
+## Money for CAMP TO EMPIRE
+
+Every graded answer also goes into the shared wallet at
+`/.crosspoint/wallet.json` (`src/apps_local/wallet/`): a right flip card pays
+$10, multiple choice and true or false $20, written $70 (also when a wrong one
+is overridden with I WAS RIGHT), and every answer counts toward the questions
+answered. `learn::Study::lastAnswered()` says what the last answer was;
+`LearnActivity::pay()` writes it. See [`empire.md`](empire.md).
+
 ## Settings (per deck)
 
 | Setting | Choices | Default |

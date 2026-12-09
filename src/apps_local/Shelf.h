@@ -100,6 +100,11 @@ void openFolder(int index, GfxRenderer& renderer, MappedInputManager& mappedInpu
 // nothing was replaced and the caller still owns the screen.
 bool openItem(int folder, int item, GfxRenderer& renderer, MappedInputManager& mappedInput);
 
+// Open the item titled `title` (case-insensitively), as openItem() does: CAMP
+// TO EMPIRE's STUDY button opens LEARN this way. False, and nothing replaced,
+// if no item has that title or it could not be created.
+bool openByTitle(const char* title, GfxRenderer& renderer, MappedInputManager& mappedInput);
+
 // ---------------------------------------------------------------------------
 // What a folder SHOWS, which is not the same as what it holds.
 //

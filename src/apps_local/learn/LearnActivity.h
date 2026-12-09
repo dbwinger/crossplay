@@ -23,6 +23,7 @@
 #include "LearnCore.h"
 #include "LearnKeyboard.h"
 #include "LearnStore.h"
+#include "../wallet/WalletCore.h"
 
 class LearnActivity final : public Activity {
  public:
@@ -75,6 +76,10 @@ class LearnActivity final : public Activity {
   void selfGrade(bool gotIt);
   void submitTyped();
   void overrideMiss();
+  // Pays the answer just graded into the shared wallet (wallet/WalletStore.h).
+  void pay();
+  // pay()'s copy of the wallet: a member, because it is too big for the stack.
+  wallet::Wallet wallet_;
   void advance();
   void nextRound();
   void leaveStudy();

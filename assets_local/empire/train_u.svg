@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" stroke-linecap="round" stroke-linejoin="round">
+  <polygon points="33.0,74.3 55.4,85.5 55.4,76.5 33.0,65.3" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="55.4,85.5 63.0,81.7 63.0,72.7 55.4,76.5" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="59.2" y1="74.6" x2="59.2" y2="83.6" stroke="black" stroke-width="1.5"/>
+  <polygon points="40.6,61.5 63.0,72.7 55.4,76.5 33.0,65.3" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="48.6,72.5 55.0,75.7 55.0,68.7 48.6,65.5" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="55.0,75.7 61.4,72.5 61.4,65.5 55.0,68.7" fill="white" stroke="black" stroke-width="2.2"/>
+  <line x1="58.2" y1="67.1" x2="58.2" y2="74.1" stroke="black" stroke-width="1.5"/>
+  <polygon points="55.0,62.3 61.4,65.5 55.0,68.7 48.6,65.5" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="36.8,65.0 39.4,66.3 39.4,60.3 36.8,59.0" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="39.4,66.3 42.6,64.7 42.6,58.7 39.4,60.3" fill="white" stroke="black" stroke-width="2.2"/>
+  <polygon points="40.0,57.4 42.6,58.7 39.4,60.3 36.8,59.0" fill="white" stroke="black" stroke-width="2.2"/>
+  <circle cx="36.2" cy="75.9" r="2.4" fill="black" stroke="black" stroke-width="1.5"/>
+  <circle cx="42.6" cy="79.1" r="2.4" fill="black" stroke="black" stroke-width="1.5"/>
+  <circle cx="50.6" cy="83.1" r="2.4" fill="black" stroke="black" stroke-width="1.5"/>
+</svg>

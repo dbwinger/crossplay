@@ -236,6 +236,15 @@ struct RoundSummary {
   std::vector<bool> learnedNow;  // parallel to cards
 };
 
+// What the last graded answer was, for the wallet LEARN pays into. `override`:
+// a wrong written answer the player then marked right.
+struct Answered {
+  bool valid = false;
+  QType type = QType::Choice;
+  bool correct = false;
+  bool override = false;
+};
+
 class Study {
  public:
   // Study card i is deckCards[studyCards[i]], with fingerprint prints[i]. The
@@ -251,6 +260,7 @@ class Study {
   // The last answer was a wrong written one and "I WAS RIGHT" is allowed.
   bool canOverride() const { return overridable_; }
   void overrideLast();
+  const Answered& lastAnswered() const { return lastAnswered_; }
   void next();
   void startNextRound();
 
@@ -317,6 +327,7 @@ class Study {
   int overrideStreak_ = 0;
   bool overrideAddedMiss_ = false;
   int overrideReinsertAt_ = -1;
+  Answered lastAnswered_;
 };
 
 // --- A Bluetooth keyboard (spec, stage 2) ----------------------------------------

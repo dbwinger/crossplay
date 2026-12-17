@@ -26,7 +26,7 @@ devices with an 800x480 panel, capacitive touch and two physical buttons
 (three on the Sticky; the design uses the two shared buttons), and
 [CrossPoint](https://crosspointreader.com/) already makes them good at reading.
 CrossPlay is firmware that keeps all of that and adds the other things a screen
-that holds still is good at: **26 games and 13 apps**,
+that holds still is good at: **27 games and 13 apps**,
 spaced-repetition flashcards, comics, a read-later queue, and two devices that
 play together with nothing to set up.
 
@@ -76,6 +76,7 @@ the import lands a real pack instead of failing on an unreachable host.
 | **Underhand**    | The 2017 cult card game: bribe, sacrifice, dodge the police, summon a god.   |
 | **Wordle**       | Six guesses for the day's word, with every past day in an archive.           |
 | **Camp to Empire** | Build a camp into an empire with Money earned by right answers in Learn. |
+| **Blockfall**    | Pieces fall into a ten-wide well; fill a row to clear it. Faster every ten lines. |
 
 ### Apps
 

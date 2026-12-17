@@ -12,6 +12,7 @@
 
 #include "../../activities/ActivityManager.h"
 #include "../ClockFloor.h"
+#include "../calendar/CalendarRing.h"
 #include "ClockRingActivity.h"
 #include "ClockStore.h"
 #include "ClockZone.h"
@@ -123,7 +124,9 @@ void begin() {
 uint32_t secondsToNextRing() {
   begin();
   const int64_t now = nowUtc();
-  const int64_t next = clockcore::nextRingUtc(gState, now, deviceTz().c_str(), clockTrusted());
+  // CALENDAR's alerts, and its agenda's midnight, ring and wake through here.
+  const int64_t next =
+      calcore::earliest(clockcore::nextRingUtc(gState, now, deviceTz().c_str(), clockTrusted()), calring::nextWakeUtc());
   if (next == 0) return 0;
   const int64_t wait = next - now;
   if (wait < 1) return 1;
@@ -146,7 +149,9 @@ bool wokeForClock() {
 bool dueNow() {
   begin();
   clockcore::DueItem items[1];
-  return clockcore::collectDue(gState, nowUtc(), deviceTz().c_str(), clockTrusted(), items, 1) > 0;
+  if (clockcore::collectDue(gState, nowUtc(), deviceTz().c_str(), clockTrusted(), items, 1) > 0) return true;
+  calcore::DueRef calendar[1];
+  return calring::collectDue(calendar, 1) > 0;
 }
 
 bool tick(ActivityManager& am, GfxRenderer& renderer, MappedInputManager& input) {
@@ -165,6 +170,7 @@ bool tick(ActivityManager& am, GfxRenderer& renderer, MappedInputManager& input)
     LOG_INF("CLOCK", "the clock moved by %lld s", static_cast<long long>((now - gLastUtc) - (ms - gLastMs) / 1000));
     clockcore::onClockJump(gState, now, deviceTz().c_str(), gLastTrusted, trusted);
     save(gState);
+    calring::onClockJump(gLastTrusted, trusted);
   }
   gLastUtc = now;
   gLastMs = ms;

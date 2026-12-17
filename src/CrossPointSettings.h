@@ -33,6 +33,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     // COVER_TRANSPARENT (8 in CrossPoint) takes the next value here.
     NOTE = 8,
     COVER_TRANSPARENT = 9,
+    // CrossPlay: CALENDAR's agenda for today, drawn live (apps_local/calendar/CalendarSleep.h).
+    // Pinned at 10 by host-tests/notes, as NOTE is at 8.
+    AGENDA = 10,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };

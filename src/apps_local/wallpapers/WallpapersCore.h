@@ -211,7 +211,8 @@ enum SleepScreenMode : uint8_t {
   kSleepNote = 8,
   // Upstream's (8 in CrossPoint; NOTE keeps 8 here because devices saved it).
   kSleepCoverTransparent = 9,
-  kSleepModeCount = 10,
+  kSleepAgenda = 10,  // CALENDAR's, pinned like NOTE
+  kSleepModeCount = 11,
 };
 
 // True when SleepActivity would draw /sleep.bmp for this combination.

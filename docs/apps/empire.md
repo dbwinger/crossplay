@@ -20,10 +20,16 @@ next time the game opens.
 | Multiple choice | $20 |
 | True or false | $20 |
 | Written (or a wrong one overridden with I WAS RIGHT) | $70 |
+| A daily task ticked in CALENDAR | $50 |
+| Every daily task ticked in a day, in CALENDAR | $70 more |
+| A one-off task ticked in CALENDAR | $50 |
 
 Every right answer pays, with no cap: a card asked again after a miss, a
-restarted deck, a flip card he grades himself. A **study day** is a day with at
-least one right answer; houses fill and the streak counts by study days.
+restarted deck, a flip card he grades himself. A CALENDAR task pays once a
+day (a one-off task once ever), however often it is ticked; see
+[`calendar.md`](calendar.md). No calendar task is a study day. A **study day**
+is a day with at least one right answer; houses fill and the streak counts by
+study days.
 
 ## Playing
 

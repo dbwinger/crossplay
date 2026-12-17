@@ -26,7 +26,7 @@ devices with an 800x480 panel, capacitive touch and two physical buttons
 (three on the Sticky; the design uses the two shared buttons), and
 [CrossPoint](https://crosspointreader.com/) already makes them good at reading.
 CrossPlay is firmware that keeps all of that and adds the other things a screen
-that holds still is good at: **27 games and 13 apps**,
+that holds still is good at: **27 games and 14 apps**,
 spaced-repetition flashcards, comics, a read-later queue, and two devices that
 play together with nothing to set up.
 
@@ -95,6 +95,7 @@ the import lands a real pack instead of failing on an unreachable host.
 | **Reading Stats** | Minutes read a day, this week's total, your streak, and the books you finished this year. |
 | **Learn**       | Flashcards studied in rounds (multiple choice, written, true or false) until every card is learned. Decks made on the device or copied from Quizlet or Knowt. |
 | **Clock**       | Alarms and timers that ring even while you read or the device sleeps, a clock with other time zones, and a stopwatch. On boards with a buzzer. |
+| **Calendar**    | Events, reminders and tasks with alerts that beep, daily tasks that pay into Camp to Empire, and today's agenda on the sleep screen. On boards with a buzzer. |
 
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.

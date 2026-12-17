@@ -11,6 +11,7 @@
 #include "../../components/themes/BaseTheme.h"
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxTheme.h"
+#include "../calendar/CalendarRing.h"
 #include "ClockRing.h"
 #include "ClockZone.h"
 
@@ -72,10 +73,11 @@ void ClockRingActivity::onExit() {
 // screen is up joins it rather than waiting for the next one.
 void ClockRingActivity::refreshDue() {
   const int64_t now = clockring::nowUtc();
-  const uint8_t before = itemCount_;
+  const uint8_t before = itemCount_ + calCount_;
   itemCount_ = clockcore::collectDue(clockring::state(), now, clockring::deviceTz().c_str(), clockring::clockTrusted(),
                                      items_, kMaxItems);
-  if (itemCount_ == before && now_[0] != '\0') return;
+  calCount_ = calring::collectDue(calItems_, static_cast<uint8_t>(kMaxItems - itemCount_));
+  if (itemCount_ + calCount_ == before && now_[0] != '\0') return;
 
   formatClock(now, now_, sizeof(now_));
   const clockcore::State& s = clockring::state();
@@ -97,6 +99,27 @@ void ClockRingActivity::refreshDue() {
       std::snprintf(lines_[i], kLineMax, "%02u:%02u  %s", a.hour, a.minute, a.label[0] ? a.label : "ALARM");
     }
   }
+  const calcore::State& cal = calring::state();
+  for (uint8_t i = 0; i < calCount_ && itemCount_ + i < clockui::kMaxRingLines; ++i) {
+    char* line = lines_[itemCount_ + i];
+    const calcore::DueRef& ref = calItems_[i];
+    const char* title = "";
+    int minute = calcore::kNoTime;
+    for (const calcore::Event& e : cal.events) {
+      if (ref.kind == calcore::KindEvent && e.used && e.id == ref.id) {
+        title = e.title;
+        minute = e.startMin;
+      }
+    }
+    for (const calcore::Reminder& r : cal.reminders) {
+      if (ref.kind == calcore::KindReminder && r.used && r.id == ref.id) title = r.title;
+    }
+    if (minute == calcore::kNoTime) {
+      std::snprintf(line, kLineMax, "%s", title);
+    } else {
+      std::snprintf(line, kLineMax, "%02d:%02d  %s", minute / 60, minute % 60, title);
+    }
+  }
   interactionsReady_ = false;
   requestUpdate();
 }
@@ -116,7 +139,9 @@ void ClockRingActivity::answer(const bool snooze) {
   if (answered_) return;
   clockcore::settle(clockring::edit(), items_, itemCount_, clockring::nowUtc(), snooze, clockring::clockTrusted());
   clockring::commit();
-  LOG_INF("CLOCK", "%s %u ring item(s)", snooze ? "snoozed" : "dismissed", static_cast<unsigned>(itemCount_));
+  calring::settle(calItems_, calCount_, snooze);
+  LOG_INF("CLOCK", "%s %u ring item(s)", snooze ? "snoozed" : "dismissed",
+          static_cast<unsigned>(itemCount_ + calCount_));
   finishRing();
 }
 
@@ -140,14 +165,15 @@ void ClockRingActivity::loop() {
     clockcore::giveUp(clockring::edit(), items_, itemCount_, ringStartUtc_, clockring::nowUtc(),
                       clockring::deviceTz().c_str(), clockring::clockTrusted());
     clockring::commit();
-    LOG_INF("CLOCK", "nobody answered: %u ring item(s) missed", static_cast<unsigned>(itemCount_));
+    calring::giveUp(calItems_, calCount_, ringStartUtc_);
+    LOG_INF("CLOCK", "nobody answered: %u ring item(s) missed", static_cast<unsigned>(itemCount_ + calCount_));
     finishRing();
     return;
   }
   if (ms - lastRefreshMs_ >= kRefreshMs) {
     lastRefreshMs_ = ms;
     refreshDue();
-    if (itemCount_ == 0) {
+    if (itemCount_ + calCount_ == 0) {
       // Answered elsewhere, or the clock moved: nothing left to ring for.
       finishRing();
       return;
@@ -192,7 +218,9 @@ void ClockRingActivity::render(RenderLock&&) {
 
   clockui::RingModel model;
   model.nowText = now_;
-  for (uint8_t i = 0; i < itemCount_ && i < clockui::kMaxRingLines; ++i) model.lines[model.count++] = lines_[i];
+  for (uint8_t i = 0; i < itemCount_ + calCount_ && i < clockui::kMaxRingLines; ++i) {
+    model.lines[model.count++] = lines_[i];
+  }
   clockui::buildRing(screen, model);
 
   interactionsReady_ = true;

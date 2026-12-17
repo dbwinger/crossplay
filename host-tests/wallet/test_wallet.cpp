@@ -166,7 +166,42 @@ void testDayNumber() {
 
 }  // namespace
 
+void testCalendarPays() {
+  using wallet::CalendarPay;
+  check(wallet::kDailyTaskPay == 50 && wallet::kOneOffTaskPay == 50 && wallet::kDailyBonus == 70,
+        "a daily task pays $50, a one-off $50, a cleared day $70");
+
+  wallet::Wallet w;
+  wallet::recordCalendar(w, CalendarPay::Daily, 20000);
+  check(w.balance == 50 && w.earned == 50 && wallet::earnedOn(w, 20000) == 50, "a daily task pays 50 toward today");
+  check(w.calDaily == 1, "a daily task is counted");
+  wallet::recordCalendar(w, CalendarPay::OneOff, 20000);
+  check(w.balance == 100 && w.calOneOff == 1, "a one-off pays 50 and is counted");
+  wallet::recordCalendar(w, CalendarPay::Bonus, 20000);
+  check(w.balance == 170 && w.calBonus == 1, "the bonus pays 70 and is counted");
+  check(w.answered == 0 && w.studyDays == 0 && w.streakDays == 0 && w.lastStudyDay == -1,
+        "a calendar task is not an answer or a study day");
+
+  wallet::Wallet unset;
+  wallet::recordCalendar(unset, CalendarPay::Daily, -1);
+  check(unset.balance == 50 && unset.todayDay == -1 && unset.earnedToday == 0,
+        "an unset clock pays without moving the day");
+
+  char buf[wallet::kMaxFileBytes];
+  const size_t n = wallet::write(w, buf, sizeof(buf));
+  wallet::Wallet back;
+  check(n > 0 && wallet::parse(buf, n, back) == wallet::Read::Ok && back.calDaily == 1 && back.calOneOff == 1 &&
+            back.calBonus == 1,
+        "the calendar counts survive a round trip");
+
+  wallet::Wallet old;
+  check(parseText("WALLET 1\nbalance 10\n", old) == wallet::Read::Ok && old.calDaily == 0 && old.calOneOff == 0 &&
+            old.calBonus == 0,
+        "a wallet from before the calendar reads with zero counts");
+}
+
 int main() {
+  testCalendarPays();
   testPaysByType();
   testWrongPaysNothingButCounts();
   testStudyDaysAndStreak();

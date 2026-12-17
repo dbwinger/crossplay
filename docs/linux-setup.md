@@ -91,6 +91,18 @@ Headless screenshots for checking a screen:
 
 A `MESA: error: Failed to query drm device` line is harmless.
 
+If a scripted run hangs right after `Starting CrossPlay version` and never
+opens Home, SDL's accelerated renderer is waiting on the X display: it sits in
+`poll`, using no CPU, and ignores SIGTERM. Use the software renderer:
+
+```bash
+export SDL_RENDER_DRIVER=software
+```
+
+`SDL_VIDEODRIVER=offscreen` is not a way round it: Ubuntu's SDL is built
+without that driver, so the simulator runs with no renderer and saves no
+screenshots.
+
 ## Tests
 
 No device or PlatformIO needed, only `g++`:

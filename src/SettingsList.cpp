@@ -21,6 +21,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     values[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
     values[CrossPointSettings::NOTE] = StrId::STR_SLEEP_NOTE;  // CrossPlay
     values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
+    values[CrossPointSettings::AGENDA] = StrId::STR_SLEEP_AGENDA;  // CrossPlay
     return values;
   }();
   static constexpr auto STATUS_BAR_CLOCK_VALUES = [] {

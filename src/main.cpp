@@ -51,6 +51,7 @@
 #include "apps_local/Shelf.h"
 #include "apps_local/clock/ClockRing.h"          // fork-local seam: Clock
 #include "apps_local/clock/ClockRingActivity.h"  // fork-local seam: Clock
+#include "apps_local/calendar/CalendarRing.h"    // fork-local seam: Calendar
 #include "apps_local/live/LiveEngine.h"
 #include "apps_local/powerprobe/PowerProbe.h"
 
@@ -1041,6 +1042,8 @@ void setup() {
                                     : live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
       // fork-local seam: Clock -- the earlier of Live's check and the next ring.
       const uint32_t nextWake = clockring::armWake(liveWake);
+      // fork-local seam: Calendar -- a new day redraws the Agenda sleep screen.
+      if (calring::agendaRefreshDue()) timerBroughtSomething = true;  // fork-local seam: Calendar
       if (timerBroughtSomething) {
         // A new message arrived, and drawing it needs the display and the fonts
         // that this path deliberately skipped. Breaking out of the switch lets

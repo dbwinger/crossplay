@@ -42,6 +42,13 @@ if not values or values.get("SLEEP_SCREEN_MODE_COUNT", 0) <= 8:
 if len(set(v for k, v in values.items() if k != "SLEEP_SCREEN_MODE_COUNT")) != len(values) - 1:
     fails += 1
     print("FAIL notes  two sleep screen modes share a number: %s" % values)
+# CALENDAR's agenda shipped as 10 and stays 10, for the same reason.
+if values.get("AGENDA") != 10:
+    fails += 1
+    print("FAIL notes  SLEEP_SCREEN_MODE::AGENDA is %s, not 10: every device that chose the agenda would wake into another mode" % values.get("AGENDA"))
+if re.search(r"values\[CrossPointSettings::AGENDA\]\s*=\s*StrId::STR_SLEEP_AGENDA;", lst) is None:
+    fails += 1
+    print("FAIL notes  SettingsList.cpp does not label the AGENDA value, so Settings would show it as a blank row")
 if re.search(r"values\[CrossPointSettings::NOTE\]\s*=\s*StrId::STR_SLEEP_NOTE;", lst) is None:
     fails += 1
     print("FAIL notes  SettingsList.cpp no longer labels the NOTE value, so Settings would show it as a blank row")

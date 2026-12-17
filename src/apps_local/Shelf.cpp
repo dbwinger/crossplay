@@ -14,6 +14,7 @@
 #include "ShelfHidden.h"
 #include "ShelfState.h"
 #include "battleship/BattleshipActivity.h"
+#include "blockfall/BlockfallActivity.h"
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
@@ -88,6 +89,8 @@ constexpr shelf::Item kGames[] = {
     {"WORDLE", &icon_wordle_32, &WordleActivity::create},
     // Paid for by LEARN (docs/apps/empire.md). Appended, like RSS, so no row above it moves.
     {"CAMP TO EMPIRE", &icon_empire_32, &EmpireActivity::create},
+    // Appended, so no row above it moves under a thumb that knows where it was.
+    {"BLOCKFALL", &icon_blockfall_32, &BlockfallActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

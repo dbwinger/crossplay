@@ -493,3 +493,12 @@ clock = alarm-clock
 # CAMP TO EMPIRE: a castle, where the camp is headed. Spliced into
 # ToyboxIcons.h by hand per the warning at the top of this file.
 empire = castle
+
+# BLOCKFALL: stacked squares, the game's own material. Its four controls ride
+# along: the two moves, the turn, and the drop to the floor. Spliced into
+# ToyboxIcons.h by hand per the warning at the top of this file.
+blockfall        = blocks
+blockfall_left   = chevron-left
+blockfall_right  = chevron-right
+blockfall_rotate = rotate-cw
+blockfall_drop   = arrow-down-to-line

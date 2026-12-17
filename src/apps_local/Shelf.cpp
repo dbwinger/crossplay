@@ -18,6 +18,7 @@
 #include "calculator/CalculatorActivity.h"
 #include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
+#include "calendar/CalendarActivity.h"
 #include "clock/ClockActivity.h"
 #include "connectfour/ConnectFourActivity.h"
 #include "connections/ConnectionsActivity.h"
@@ -117,6 +118,8 @@ constexpr shelf::Item kApps[] = {
     // be a screen nobody is looking at. The simulator has one so the screens
     // can be drawn. Appended, like RSS, so no row above it moves.
     {"CLOCK", &icon_clock_32, &ClockActivity::create},
+    // Its alerts ring through CLOCK's buzzer, so it sits where CLOCK does.
+    {"CALENDAR", &icon_calendar_32, &CalendarActivity::create},
 #endif
 };
 

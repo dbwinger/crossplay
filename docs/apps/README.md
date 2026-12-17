@@ -23,7 +23,8 @@ upstream's and covers the reader, not these.
 | [`weather.md`](weather.md) | Today and six days from Open-Meteo, read only when the app opens, kept for when it cannot be. |
 | [`readingstats.md`](readingstats.md) | Minutes a day, the streak and the year's finished books, from one call in the reader. |
 | [`clock.md`](clock.md) | Alarms and timers that ring from anywhere, a clock with other zones, a stopwatch, and setting the time by hand. Sticky only. |
-| [`empire.md`](empire.md) | Camp to Empire: a city built with Money paid by right answers in LEARN, the wallet both apps share, and its files on the card. |
+| [`calendar.md`](calendar.md) | Events, reminders and tasks with alerts that ring through CLOCK, daily tasks that pay into CAMP TO EMPIRE, and an agenda on the sleep screen. Sticky only. |
+| [`empire.md`](empire.md) | Camp to Empire: a city built with Money paid by right answers in LEARN and tasks ticked in CALENDAR, the wallet they share, and its files on the card. |
 
 ## The rules a game implements
 

@@ -12,6 +12,7 @@
 
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"
+#include "../calendar/CalendarCore.h"
 #include "ClockCore.h"
 #include "ClockScreens.h"
 
@@ -49,6 +50,9 @@ class ClockRingActivity final : public Activity {
 
   clockcore::DueItem items_[kMaxItems];
   uint8_t itemCount_ = 0;
+  // CALENDAR's alerts ringing on the same screen.
+  calcore::DueRef calItems_[kMaxItems];
+  uint8_t calCount_ = 0;
   char lines_[clockui::kMaxRingLines][kLineMax] = {};
   char now_[12] = {};
 

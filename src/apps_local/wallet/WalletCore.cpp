@@ -23,6 +23,7 @@ constexpr Field kFields[] = {
     WALLET_FIELD(truefalse, false),    WALLET_FIELD(written, false),      WALLET_FIELD(answered, false),
     WALLET_FIELD(studyDays, false),    WALLET_FIELD(lastStudyDay, false), WALLET_FIELD(streakDays, false),
     WALLET_FIELD(bestStreakDays, false),
+    WALLET_FIELD(calDaily, false),     WALLET_FIELD(calOneOff, false),    WALLET_FIELD(calBonus, false),
 };
 #undef WALLET_FIELD
 
@@ -82,10 +83,20 @@ void noteStudyDay(Wallet& w, const int32_t today) {
   if (w.streakDays > w.bestStreakDays) w.bestStreakDays = w.streakDays;
 }
 
-void pay(Wallet& w, const Answer a, const int32_t today) {
-  const int32_t amount = kPay[static_cast<int>(a)];
+void credit(Wallet& w, const int32_t amount, const int32_t today) {
   w.balance += amount;
   w.earned += amount;
+  if (today >= 0) {
+    if (w.todayDay != today) {
+      w.todayDay = today;
+      w.earnedToday = 0;
+    }
+    w.earnedToday += amount;
+  }
+}
+
+void pay(Wallet& w, const Answer a, const int32_t today) {
+  credit(w, kPay[static_cast<int>(a)], today);
   switch (a) {
     case Answer::Flip:
       ++w.flip;
@@ -99,13 +110,6 @@ void pay(Wallet& w, const Answer a, const int32_t today) {
     case Answer::Written:
       ++w.written;
       break;
-  }
-  if (today >= 0) {
-    if (w.todayDay != today) {
-      w.todayDay = today;
-      w.earnedToday = 0;
-    }
-    w.earnedToday += amount;
   }
   noteStudyDay(w, today);
 }
@@ -181,6 +185,23 @@ void recordAnswer(Wallet& w, const Answer a, const bool correct, const int32_t t
 }
 
 void recordOverride(Wallet& w, const int32_t today) { pay(w, Answer::Written, today); }
+
+void recordCalendar(Wallet& w, const CalendarPay kind, const int32_t today) {
+  switch (kind) {
+    case CalendarPay::Daily:
+      credit(w, kDailyTaskPay, today);
+      ++w.calDaily;
+      break;
+    case CalendarPay::OneOff:
+      credit(w, kOneOffTaskPay, today);
+      ++w.calOneOff;
+      break;
+    case CalendarPay::Bonus:
+      credit(w, kDailyBonus, today);
+      ++w.calBonus;
+      break;
+  }
+}
 
 bool spend(Wallet& w, const int64_t amount) {
   if (amount < 0 || amount > w.balance) return false;

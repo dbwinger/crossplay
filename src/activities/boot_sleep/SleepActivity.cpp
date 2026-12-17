@@ -27,6 +27,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "activities/reader/ReaderUtils.h"
+#include "apps_local/calendar/CalendarSleep.h"
 #include "apps_local/notes/NotesSleep.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -763,6 +764,15 @@ void SleepActivity::onEnter() {
       // never an old picture of itself. No note, or a note since deleted, is
       // the default screen rather than an empty page.
       if (notes::drawAsleep(renderer)) {
+        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+        return;
+      }
+      return renderDefaultSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::AGENDA):
+      // CrossPlay: today's agenda from CALENDAR, drawn from the calendar now.
+      // No calendar, or no clock to say which day it is, is the default
+      // screen rather than an empty page.
+      if (calendar::drawAsleep(renderer)) {
         renderer.displayBuffer(HalDisplay::HALF_REFRESH);
         return;
       }

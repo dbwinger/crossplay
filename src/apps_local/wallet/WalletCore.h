@@ -28,6 +28,11 @@ constexpr size_t kExtraBytes = 512;
 
 enum class Answer : uint8_t { Flip, Choice, TrueFalse, Written };
 constexpr int32_t kPay[4] = {10, 20, 20, 70};
+constexpr int32_t kDailyTaskPay = 50;
+constexpr int32_t kOneOffTaskPay = 50;
+constexpr int32_t kDailyBonus = 70;  // every daily task CALENDAR had for the day, ticked
+
+enum class CalendarPay : uint8_t { Daily, OneOff, Bonus };
 
 struct Wallet {
   int version = kVersion;
@@ -44,6 +49,9 @@ struct Wallet {
   int32_t lastStudyDay = -1;
   int32_t streakDays = 0;
   int32_t bestStreakDays = 0;
+  int32_t calDaily = 0;   // daily tasks paid in CALENDAR
+  int32_t calOneOff = 0;  // one-off tasks paid in CALENDAR
+  int32_t calBonus = 0;   // days every daily task was done
   char extra[kExtraBytes] = {};  // unknown lines, verbatim, each newline-terminated
 };
 
@@ -67,6 +75,9 @@ void recordAnswer(Wallet& w, Answer a, bool correct, int32_t today);
 // without counting a second answer.
 void recordOverride(Wallet& w, int32_t today);
 
+// A CALENDAR payout: neither an answer nor a study day.
+// CALENDAR decides when one is owed; this only pays and counts it.
+void recordCalendar(Wallet& w, CalendarPay kind, int32_t today);
 // False, leaving the balance alone, when `amount` is negative or more than it.
 bool spend(Wallet& w, int64_t amount);
 

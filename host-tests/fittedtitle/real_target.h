@@ -57,6 +57,7 @@ class RealTarget : public fui::DrawTarget {
   explicit RealTarget(const Faces& faces) : faces_(faces) {}
 
   std::vector<TextRun> texts;
+  std::vector<fui::Rect> fills;
 
   const EpdFontData* face(const fui::FontId slot) const {
     switch (slot) {
@@ -114,7 +115,7 @@ class RealTarget : public fui::DrawTarget {
     texts.push_back(TextRun{rect, std::string(text), drawn, style.font, style.color});
   }
 
-  void fill(fui::Rect, fui::Paint, uint8_t = 0, uint8_t = 0xFF) override {}
+  void fill(const fui::Rect rect, fui::Paint, uint8_t = 0, uint8_t = 0xFF) override { fills.push_back(rect); }
   void stroke(fui::Rect, fui::Paint, uint8_t, uint8_t = 0, uint8_t = 0xFF) override {}
   void line(fui::Point, fui::Point, uint8_t, fui::Paint) override {}
   void triangle(fui::Point, fui::Point, fui::Point, fui::Paint) override {}

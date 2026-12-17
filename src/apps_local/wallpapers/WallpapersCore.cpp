@@ -149,7 +149,8 @@ bool drawsPinnedSleep(const uint8_t sleepScreenMode, const bool quickResumeAfter
   // 3. and 4.
   if (sleepScreenMode == kSleepCustom) return true;
   if (sleepScreenMode == kSleepCoverCustom) return !fromReader;
-  // 5. DARK, LIGHT, COVER, BLANK, and NOTE, which draws a note, not this file.
+  // 5. DARK, LIGHT, COVER, BLANK, NOTE and AGENDA, which draw a note or the
+  // day's agenda, not this file.
   return false;
 }
 
@@ -209,6 +210,8 @@ const char* sleepScreenModeName(const uint8_t sleepScreenMode) {
       return "Transparent";
     case kSleepNote:
       return "Note";
+    case kSleepAgenda:
+      return "Agenda";
     case kSleepCoverTransparent:
       return "Cover + Transparent";
     default:
@@ -265,6 +268,8 @@ const char* modeTakeoverNote(const uint8_t previousMode) {
       return "Was Transparent, now Custom.";
     case kSleepNote:
       return "Was Note, now Custom.";
+    case kSleepAgenda:
+      return "Was Agenda, now Custom.";
     case kSleepCoverTransparent:
       return "Was Cover + Transparent, now Custom.";
     default:

@@ -1172,19 +1172,25 @@ Philosophy: We are building a dedicated e-reader, not a Swiss Army knife. If a f
   his changes, run `gh repo sync dbwinger/crossplay -b xteink`, then
   `git fetch origin` and `git switch xteink && git merge --ff-only origin/xteink`.
   It must always fast-forward.
-- **`feature/<name>`**: one app or one change, cut from `xteink`, holding
-  nothing else (for example `feature/clock` and `feature/learn-keyboard`).
-  Keeping each one clean means it can be offered to Mario as a pull request
-  on its own. Never merge one feature branch into another.
+- **`feature/<name>`**: one app or one change, always cut from `personal`
+  (`git switch -c feature/<name> personal`), holding nothing else (for
+  example `feature/clock` and `feature/learn-keyboard`). Because it starts
+  from everything the devices run, the branch itself carries what the app
+  needs to fit in: its shelf row after the last one already there, the README
+  app count and table row, the site card, the `docs/buttons.md` census.
+  Never merge one feature branch into another. To offer one to Mario as a
+  pull request, replay just its commits onto `xteink`
+  (`git rebase --onto xteink personal feature/<name>`, on a copy of the
+  branch) and redo the counts against his shelf.
 - **`personal`**: what the devices run, and where every feature branch is
-  merged (`git merge --no-ff feature/<name>`). It only receives merges: from
-  feature branches, and from `xteink` after a sync. Flash from here. Anything
-  the merge itself needs goes into the merge commit, not into a feature
-  branch: shelf conflicts, the README app count and table row, the site card,
-  the `docs/buttons.md` census.
-- Before committing a merge into `personal`, run the host suites it touches
-  (at least `host-tests/docsclaims` and `host-tests/site`, which count the
-  shelf) and build `-e sticky`.
+  merged (`git merge --no-ff feature/<name>`). It receives merges from
+  feature branches and from `xteink` after a sync, plus notes about this
+  fork such as this section. Flash from here. If `personal` moved after a
+  branch was cut, update the branch from `personal` before merging, so any
+  shelf conflict is settled on the branch.
+- Before merging into `personal`, run the host suites the branch touches (at
+  least `host-tests/docsclaims` and `host-tests/site`, which count the shelf)
+  and build `-e sticky`.
 - Worktrees on this machine live in `.claude/worktrees/<name>`, not in
   `firmware-next/` and `wt/` as described above. Build and flashing commands
   for Linux are in [docs/linux-setup.md](docs/linux-setup.md).

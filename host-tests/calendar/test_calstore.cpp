@@ -47,8 +47,8 @@ void fillSample(State& s) {
   e.snoozeUntilUtc = 1765990000;
   title(e.title, "Dentist with Dr. Ruiz — room 4");
   const uint32_t eid = addEvent(s, e);
-  exceptEvent(s, eid, kWed + 7);
-  exceptEvent(s, eid, kWed + 21);
+  exceptEvent(s, eid, kWed + 7, kWed);
+  exceptEvent(s, eid, kWed + 21, kWed);
 
   Reminder r{};
   r.day = kWed - 3;
@@ -153,7 +153,7 @@ void fillFull(State& s) {
     e.snoozeUntilUtc = 4102444799;
     std::memcpy(e.title, t, kTitleMax);
     const uint32_t id = addEvent(s, e);
-    for (int x = 0; x < kMaxExceptions; ++x) exceptEvent(s, id, kWed + 1000 + x);
+    for (int x = 0; x < kMaxExceptions; ++x) exceptEvent(s, id, kWed + 1000 + x, kWed);
   }
   for (int i = 0; i < kMaxReminders; ++i) {
     Reminder r{};

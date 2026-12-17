@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "../../CrossPointSettings.h"
 #include "../../activities/ActivityResult.h"
@@ -34,6 +35,14 @@ constexpr const char* kLetters[] = {"S", "M", "T", "W", "T", "F", "S"};
 constexpr const char* kRepeats[] = {"NO REPEAT", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"};
 constexpr const char* kLeads[] = {"NO ALERT",       "AT ITS TIME",    "5 MIN BEFORE", "10 MIN BEFORE",
                                   "15 MIN BEFORE",  "30 MIN BEFORE",  "1 HOUR BEFORE", "1 DAY BEFORE"};
+
+// Back to its defaults in place: `model = Model{}` builds the whole model as a
+// temporary on the loop task's stack first.
+template <typename T>
+void renew(T& model) {
+  model.~T();
+  new (&model) T();
+}
 
 bool twelveHour() { return SETTINGS.clockFormat == 1; }
 
@@ -115,7 +124,7 @@ void CalendarActivity::refresh() {
     }
     case Mode::DailyList: {
       const calcore::State& s = calring::state();
-      dailyList_ = calui::DailyListModel{};
+      renew(dailyList_);
       const int32_t day = today();
       for (const calcore::DailyTask& t : s.daily) {
         if (!t.used) continue;
@@ -143,7 +152,7 @@ void CalendarActivity::fillView() {
   switch (view_) {
     case calui::View::Day: {
       formatDate(shownDay_, title_, sizeof(title_));
-      day_ = calui::DayModel{};
+      renew(day_);
       if (rows_) {
         calui::fillDay(calring::state(), shownDay_, calring::today(), clockring::clockTrusted(), twelveHour(), *rows_);
         for (uint8_t i = 0; i < rows_->count; ++i) day_.rows[i] = rows_->rows[i];
@@ -181,7 +190,7 @@ void CalendarActivity::fillWeek() {
   int d2 = 0;
   calcore::civilOf(firstShownDay_ + 6, y2, m2, d2);
   std::snprintf(title_, sizeof(title_), "%d %s - %d %s", d, kMonths[m - 1], d2, kMonths[m2 - 1]);
-  week_ = calui::WeekModel{};
+  renew(week_);
   const int32_t now = calring::today();
   for (int i = 0; i < 7; ++i) {
     const int32_t day = firstShownDay_ + i;
@@ -213,7 +222,7 @@ void CalendarActivity::fillMonth() {
   calcore::civilOf(shownDay_, y, m, d);
   std::snprintf(title_, sizeof(title_), "%s %d", kMonthNames[m - 1], y);
   firstShownDay_ = calcore::gridStart(shownDay_, s.weekStartsMonday);
-  month_ = calui::MonthModel{};
+  renew(month_);
   for (int c = 0; c < 7; ++c) month_.weekdayLetters[c] = kLetters[(c + (s.weekStartsMonday ? 1 : 0)) % 7];
   const int32_t now = calring::today();
   for (int i = 0; i < 42; ++i) {
@@ -426,8 +435,9 @@ void CalendarActivity::tick(const uint8_t row) {
     case calui::RowKind::Reminder:
       if (ticked) {
         calcore::unmarkReminderDone(s, ref.id, ref.day);
-      } else {
-        calcore::markReminderDone(s, ref.id, ref.day);
+      } else if (!calcore::markReminderDone(s, ref.id, ref.day)) {
+        notice_ = tr(STR_CAL_DONE_OLDER_FIRST);
+        return;
       }
       break;
     default:
@@ -625,9 +635,9 @@ void CalendarActivity::saveForm() {
       std::snprintf(reminder_.title, sizeof(reminder_.title), "%s", draftTitle_);
       if (formId_ == 0) {
         ok = calcore::addReminder(s, reminder_) != 0;
-      } else if (calcore::Reminder* r = calcore::findReminder(s, formId_)) {
-        reminder_.snoozeUntilUtc = 0;
-        *r = reminder_;
+      } else {
+        reminder_.id = formId_;
+        calcore::updateReminder(s, reminder_);
       }
       break;
     }
@@ -663,7 +673,7 @@ void CalendarActivity::deleteFromForm(const int16_t which) {
     return;
   }
   if (repeating && which == 1) {
-    if (!calcore::exceptEvent(s, formId_, formOccurrence_)) notice_ = tr(STR_CAL_FULL);
+    if (!calcore::exceptEvent(s, formId_, formOccurrence_, calring::today())) notice_ = tr(STR_CAL_TOO_MANY_DELETED);
   } else {
     calcore::removeById(s, formId_);
   }

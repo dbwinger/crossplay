@@ -1,6 +1,7 @@
 #include "CalendarModels.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace calui {
 namespace {
@@ -57,14 +58,26 @@ void fillDay(const calcore::State& s, const int32_t day, const int32_t today, co
   const bool live = trusted && day == today;
 
   if (day == today) {
-    calcore::Occurrence* overdue = out.scratch.overdue;
-    const uint8_t n = calcore::overdueReminders(s, today, overdue, kMaxDayRows);
-    if (n > 0) f.section("OVERDUE");
+    calcore::Overdue* overdue = out.scratch.overdue;
+    uint8_t total = 0;
+    const uint8_t n = calcore::overdueByReminder(s, today, overdue, kMaxOverdueRows, total);
+    if (n > 0) {
+      const uint8_t heading = out.count;
+      f.section("OVERDUE");
+      if (total > n) {
+        std::snprintf(out.text[heading], sizeof(out.text[heading]), "%u OF %u", n, total);
+        out.rows[heading].time = out.text[heading];
+      }
+    }
     for (uint8_t k = 0; k < n && !f.full(); ++k) {
       const calcore::Reminder* r = calcore::findReminder(s, overdue[k].id);
       if (r == nullptr) continue;
-      const uint8_t i = f.add(RowKind::Overdue, r->title, r->id, overdue[k].day);
-      formatShortDay(overdue[k].day, out.text[i], sizeof(out.text[i]));
+      const uint8_t i = f.add(RowKind::Overdue, r->title, r->id, overdue[k].oldest);
+      formatShortDay(overdue[k].oldest, out.text[i], sizeof(out.text[i]));
+      if (overdue[k].count > 1) {
+        const size_t used = std::strlen(out.text[i]);
+        std::snprintf(out.text[i] + used, sizeof(out.text[i]) - used, " +%u", overdue[k].count - 1u);
+      }
       out.rows[i].time = out.text[i];
       out.rows[i].tickable = trusted;
     }

@@ -391,6 +391,50 @@ calcore::Event timed(const int32_t on, const int minute, const char* title) {
   return e;
 }
 
+// A month of ignored daily reminders must not push the day's tasks off the
+// screen: one row per reminder, its oldest missed day, and at most five.
+void testOverdueDoesNotFloodTheDay() {
+  static calcore::State s;
+  s = calcore::State{};
+  const int32_t today = wallet::dayNumber(2026, 12, 16);
+  for (int k = 0; k < 7; ++k) {
+    calcore::Reminder r;
+    r.day = today - 30 + k;
+    r.timeMin = 8 * 60;
+    r.repeat = k < 3 ? calcore::Repeat::Daily : calcore::Repeat::None;
+    std::snprintf(r.title, sizeof(r.title), "REMINDER %d", k);
+    calcore::addReminder(s, r);
+  }
+  for (const char* title : {"BED", "READ"}) {
+    calcore::DailyTask task;
+    std::snprintf(task.title, sizeof(task.title), "%s", title);
+    calcore::addDaily(s, task);
+  }
+  static calui::DayRows out;
+  calui::fillDay(s, today, today, true, false, out);
+  int overdue = 0;
+  bool repeated = false;
+  bool tasks = false;
+  for (uint8_t i = 0; i < out.count; ++i) {
+    if (out.rows[i].kind == calui::RowKind::Overdue) {
+      ++overdue;
+      for (uint8_t j = 0; j < i; ++j) repeated = repeated || out.refs[j].id == out.refs[i].id;
+    }
+    if (out.rows[i].kind == calui::RowKind::Section && std::strcmp(out.rows[i].title, "TASKS") == 0) tasks = true;
+  }
+  const auto text = [](const char* s) { return std::string(s != nullptr ? s : "nothing"); };
+  check(overdue == 5, "fillDay: at most five overdue rows");
+  check(!repeated, "fillDay: a reminder overdue on many days takes one row");
+  std::string order;
+  for (uint8_t i = 0; i < out.count; ++i) order += text(out.rows[i].title) + "|";
+  check(tasks && order.find("|TASKS|BED|READ|") != std::string::npos, "fillDay: the day's tasks still show; got " + order);
+  check(out.count > 1 && text(out.rows[1].time) == "MON 16 +29",
+        "fillDay: a daily reminder's row gives its oldest day and how many more; got " + text(out.rows[1].time));
+  check(out.refs[1].day == today - 30, "fillDay: ticking it marks the oldest one done");
+  check(text(out.rows[0].time) == "5 OF 7",
+        "fillDay: the section says when reminders are left out; got " + text(out.rows[0].time));
+}
+
 void testFillDayOrder() {
   static calcore::State s;
   s = calcore::State{};
@@ -465,6 +509,7 @@ int main() {
   testDailyEditAndSettings();
   testAgendaAtItsFullest();
   testFillDayOrder();
+  testOverdueDoesNotFloodTheDay();
   std::printf("%s  calendar screens: %d checks, %d failed\n", failures ? "FAIL" : "ok  ", checks, failures);
   return failures ? 1 : 0;
 }

@@ -142,12 +142,17 @@ uint32_t titleHash(const char* title);  // FNV-1a over the bytes
 // Each assigns a fresh id and returns it, or 0 when that kind is full.
 uint32_t addEvent(State& s, const Event& e);
 uint32_t addReminder(State& s, const Reminder& r);
+// Saves an edited reminder over the one with its id. A new day or repeat
+// starts its done-tracking afresh, as if it had just been added; false when
+// there is no reminder with that id.
+bool updateReminder(State& s, const Reminder& edited);
 uint32_t addDaily(State& s, const DailyTask& t);
 uint32_t addOneOff(State& s, const OneOff& o);
 bool removeById(State& s, uint32_t id);
-// Deletes one occurrence of a repeating event. False when the event is
-// unknown or already has kMaxExceptions.
-bool exceptEvent(State& s, uint32_t id, int32_t day);
+// Deletes one occurrence of a repeating event. When its list is full, the
+// deleted days before `today` are forgotten to make room; false when the
+// event is unknown or all kMaxExceptions are still ahead.
+bool exceptEvent(State& s, uint32_t id, int32_t day, int32_t today);
 Event* findEvent(State& s, uint32_t id);
 Reminder* findReminder(State& s, uint32_t id);
 DailyTask* findDaily(State& s, uint32_t id);
@@ -185,6 +190,9 @@ void clearMissed(State& s);
 // Where the alert window opens at `nowUtc`: the last check, or just before now
 // when there is none or the clock has been set back behind it.
 int64_t windowStartUtc(const State& s, int64_t nowUtc);
+// Back to an empty calendar, in place. `s = State{}` would build the 58KB
+// temporary on the stack, which the device's loop task cannot hold.
+void reset(State& s);
 // The earlier of two instants, ignoring 0 (none).
 int64_t earliest(int64_t a, int64_t b);
 
@@ -205,7 +213,9 @@ void untickDaily(State& s, uint32_t id, int32_t today);
 bool dailyTicked(const State& s, uint32_t id, int32_t day);
 TickResult tickOneOff(State& s, uint32_t id, int32_t today);
 void untickOneOff(State& s, uint32_t id);
-void markReminderDone(State& s, uint32_t id, int32_t occurrenceDay);
+// False when the occurrence cannot be listed: doneAhead is full, and marking
+// it would mean clearing an older open one, which the spec forbids.
+bool markReminderDone(State& s, uint32_t id, int32_t occurrenceDay);
 // False when it cannot be represented (doneAhead is full): it stays done.
 bool unmarkReminderDone(State& s, uint32_t id, int32_t occurrenceDay);
 
@@ -215,6 +225,16 @@ struct Occurrence {
 };
 // Reminder occurrences before `today` not done, oldest first, at most `cap`.
 uint8_t overdueReminders(const State& s, int32_t today, Occurrence* out, uint8_t cap);
+
+// One reminder's overdue occurrences: the oldest, and how many in all.
+struct Overdue {
+  uint32_t id = 0;
+  int32_t oldest = 0;
+  uint16_t count = 0;
+};
+// The reminders with an occurrence before `today` not done, oldest first, at
+// most `cap`; `total` gets how many there are past the cap too.
+uint8_t overdueByReminder(const State& s, int32_t today, Overdue* out, uint8_t cap, uint8_t& total);
 // The one-off tasks to list on `day`: on today, the open ones added on or
 // before it and those done today; on an earlier day, those done that day and
 // those added that day still open; on a later day, those added that day.

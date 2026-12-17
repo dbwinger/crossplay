@@ -43,7 +43,8 @@ struct Line {
   // "-" or "a,b,c"; each in [lo, hi]. Pairs ("id:hash") when `second` is set.
   template <typename Fn>
   bool list(const int64_t lo, const int64_t hi, const int max, Fn each, const bool pairs = false) {
-    char tmp[1024];
+    // The longest list is the ledger: kMaxPaid pairs of up to 10 digits each.
+    static char tmp[kMaxPaid * 22 + 16];
     size_t n = 0;
     if (!token(tmp, sizeof(tmp), n)) return false;
     if (n == 1 && tmp[0] == '-') return true;
@@ -203,18 +204,18 @@ void parseLine(Line l, State& s, uint32_t& maxId) {
       return;
     }
     case 'P': {
-      Paid paid[kMaxPaid];
+      // Straight into the state: paidCount is what counts, and it is set only
+      // once the whole line has read.
       uint8_t count = 0;
       if (!l.number(a, kMinDay, kMaxDay) ||
           !l.list(
               1, UINT32_MAX, kMaxPaid,
-              [&](int64_t x, int64_t y) { paid[count++] = Paid{static_cast<uint32_t>(x), static_cast<uint32_t>(y)}; },
+              [&](int64_t x, int64_t y) { s.paid[count++] = Paid{static_cast<uint32_t>(x), static_cast<uint32_t>(y)}; },
               /*pairs=*/true) ||
           !l.done()) {
         return;
       }
       s.paidDay = static_cast<int32_t>(a);
-      std::memcpy(s.paid, paid, sizeof(Paid) * count);
       s.paidCount = count;
       return;
     }
@@ -294,7 +295,7 @@ struct Out {
 }  // namespace
 
 bool parse(const char* text, const size_t len, State& out) {
-  out = State{};
+  calcore::reset(out);
   const char* end = text + len;
   const char* nl = static_cast<const char*>(std::memchr(text, '\n', len));
   const size_t headerLen = sizeof(kHeader) - 1;

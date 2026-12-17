@@ -49,7 +49,14 @@ void* allocate(const size_t size) {
 bool readFile(calcore::State& out) {
   walletstore::recoverTmp("CALENDAR", kPath);
   HalFile file;
-  if (!Storage.exists(kPath) || !Storage.openFileForRead("CALENDAR", kPath, file)) return false;
+  if (!Storage.exists(kPath)) return false;
+  // From here a failure is never an empty calendar: saving would overwrite the
+  // owner's file with nothing.
+  if (!Storage.openFileForRead("CALENDAR", kPath, file)) {
+    LOG_ERR("CALENDAR", "calendar.cfg is there but would not open; not saving this boot");
+    gWritable = false;
+    return false;
+  }
   const size_t size = file.size();
   if (size == 0 || size > calstore::kMaxFileBytes) {
     LOG_ERR("CALENDAR", "calendar.cfg is %u bytes; ignoring it", static_cast<unsigned>(size));
@@ -64,9 +71,13 @@ bool readFile(calcore::State& out) {
   }
   const int got = file.read(buf, size);
   bool ok = false;
-  if (got > 0) {
-    ok = calstore::parse(buf, static_cast<size_t>(got), out);
-    gWritable = calstore::writable(buf, static_cast<size_t>(got));
+  if (got == static_cast<int>(size)) {
+    ok = calstore::parse(buf, size, out);
+    gWritable = calstore::writable(buf, size);
+  } else {
+    LOG_ERR("CALENDAR", "read %d of %u bytes of calendar.cfg; not saving this boot", got,
+            static_cast<unsigned>(size));
+    gWritable = false;
   }
   std::free(buf);
   return ok;
@@ -87,7 +98,7 @@ void begin() {
     return;
   }
   new (gState) calcore::State();
-  if (!readFile(*gState)) *gState = calcore::State{};
+  readFile(*gState);
   const uint8_t missedBefore = gState->missedCount;
   calcore::classifyAtBoot(*gState, clockring::nowUtc(), clockring::deviceTz().c_str(), clockring::clockTrusted());
   if (gState->missedCount != missedBefore) commit();
@@ -103,16 +114,30 @@ bool writable() {
   return gWritable;
 }
 
+namespace {
+
+// What state() and edit() answer when the calendar never loaded. Callers
+// check loaded() first; this keeps the reference valid if one does not, from
+// the same allocator rather than as a 58KB static in internal RAM.
+calcore::State& spare() {
+  static calcore::State* s = nullptr;
+  if (s == nullptr) {
+    s = static_cast<calcore::State*>(allocate(sizeof(calcore::State)));
+    if (s != nullptr) new (s) calcore::State();
+  }
+  return *s;
+}
+
+}  // namespace
+
 const calcore::State& state() {
   begin();
-  static const calcore::State kEmpty{};
-  return gState != nullptr ? *gState : kEmpty;
+  return gState != nullptr ? *gState : spare();
 }
 
 calcore::State& edit() {
   begin();
-  static calcore::State scratch{};
-  return gState != nullptr ? *gState : scratch;
+  return gState != nullptr ? *gState : spare();
 }
 
 bool commit() {

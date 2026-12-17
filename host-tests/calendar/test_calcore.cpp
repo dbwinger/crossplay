@@ -99,12 +99,25 @@ void testExceptions() {
   State& s = fresh();
   const uint32_t id = addEvent(s, event(day(2026, 12, 16), Repeat::Daily));
   check(id != 0, "an event is added");
-  check(exceptEvent(s, id, day(2026, 12, 18)), "an occurrence is excepted");
+  check(exceptEvent(s, id, day(2026, 12, 18), day(2026, 12, 16)), "an occurrence is excepted");
   const Event& e = s.events[0];
   check(!eventOn(e, day(2026, 12, 18)) && eventOn(e, day(2026, 12, 17)) && eventOn(e, day(2026, 12, 19)),
         "exactly the excepted day is gone");
-  for (int i = 1; i < kMaxExceptions; ++i) exceptEvent(s, id, day(2026, 12, 19) + i);
-  check(!exceptEvent(s, id, day(2027, 1, 30)), "a ninth exception is refused");
+  for (int i = 1; i < kMaxExceptions; ++i) exceptEvent(s, id, day(2026, 12, 19) + i, day(2026, 12, 16));
+  check(!exceptEvent(s, id, day(2027, 1, 30), day(2026, 12, 16)), "a ninth exception still ahead is refused");
+}
+
+// A weekly class with a holiday off now and then: the days already past make
+// room, so "this one" keeps working for the life of the series.
+void testPastExceptionsMakeRoom() {
+  State& s = fresh();
+  const int32_t start = day(2026, 1, 5);
+  const uint32_t id = addEvent(s, event(start, Repeat::Weekly));
+  for (int i = 0; i < kMaxExceptions; ++i) exceptEvent(s, id, start + 7 * i, start + 7 * i);
+  const int32_t today = start + 7 * 20;
+  check(exceptEvent(s, id, today + 7, today), "with the list full of past days, one ahead is still excepted");
+  const Event& e = *findEvent(s, id);
+  check(!eventOn(e, today + 7) && eventOn(e, today) && eventOn(e, today + 14), "exactly that one is gone");
 }
 
 void testLocalUtc() {
@@ -218,14 +231,14 @@ void testNextAlertWeekly() {
   const int64_t first = at(2026, 12, 16, 15 * 60);
   check(nextAlertUtc(s, first - 1, kNewYork, true) == first, "the first occurrence is next");
   check(nextAlertUtc(s, first, kNewYork, true) == at(2026, 12, 23, 15 * 60), "strictly after: the following week");
-  exceptEvent(s, id, day(2026, 12, 23));
+  exceptEvent(s, id, day(2026, 12, 23), day(2026, 12, 16));
   check(nextAlertUtc(s, first, kNewYork, true) == at(2026, 12, 30, 15 * 60), "an excepted week is skipped");
 }
 
 void testNextAlertAcrossDstWithException() {
   State& s = fresh();
   const uint32_t id = addEvent(s, event(day(2026, 3, 1), Repeat::Weekly, 8 * 60));
-  exceptEvent(s, id, day(2026, 3, 8));
+  exceptEvent(s, id, day(2026, 3, 8), day(2026, 3, 1));
   check(nextAlertUtc(s, at(2026, 3, 7, 12 * 60), kNewYork, true) == 1773576000,
         "with Mar 8 deleted, the next alert is Mar 15 at 08:00 EDT");
 }
@@ -396,6 +409,19 @@ void testClockSetBackPaysNothing() {
   check(dailyTicked(s, c, d), "pruning from the earlier day keeps day D's ticks");
 }
 
+// Set time mistyped a year ahead, one task ticked, then the clock corrected:
+// the year-ahead ledger is a mistake, not a day already paid.
+void testForwardClockErrorRecovers() {
+  State& s = fresh();
+  const int32_t d = day(2026, 12, 16);
+  const uint32_t a = daily(s, "make bed");
+  const uint32_t b = daily(s, "feed cat");
+  check(pays(tickDaily(s, a, d + 365), wallet::kDailyTaskPay, 0), "a tick on the mistyped day pays");
+  check(pays(tickDaily(s, a, d), wallet::kDailyTaskPay, 0), "back on the real day, the same task pays");
+  check(pays(tickDaily(s, b, d), wallet::kDailyTaskPay, wallet::kDailyBonus), "and finishing the day pays the bonus");
+  check(s.paidDay == d && s.bonusDay == d, "the ledger is the real day's again");
+}
+
 void testHistoryWindow() {
   State& s = fresh();
   const int32_t d = day(2026, 12, 16);
@@ -457,11 +483,51 @@ void testDoneAheadOverflow() {
   State& s = fresh();
   const int32_t mon = day(2026, 12, 14);
   const uint32_t id = addReminder(s, reminder(mon, 9 * 60, Repeat::Daily));
-  for (int i = 1; i <= kMaxDoneAhead + 1; ++i) markReminderDone(s, id, mon + 2 * i);
+  bool marked = true;
+  for (int i = 1; i <= kMaxDoneAhead; ++i) marked = markReminderDone(s, id, mon + 2 * i) && marked;
+  check(marked, "occurrences ahead of an open one are marked done up to the cap");
+  const int32_t past = mon + 2 * (kMaxDoneAhead + 1);
+  check(!markReminderDone(s, id, past), "one more past the cap is refused");
   const Reminder& r = *findReminder(s, id);
-  bool all = true;
-  for (int i = 1; i <= kMaxDoneAhead + 1; ++i) all = all && reminderDone(r, mon + 2 * i);
-  check(all, "every occurrence marked done stays done past the doneAhead cap");
+  check(!reminderDone(r, mon) && !reminderDone(r, past),
+        "a refused mark clears nothing older and marks nothing (the spec: the newest does not clear older ones)");
+  check(markReminderDone(s, id, mon) && markReminderDone(s, id, mon + 1) && markReminderDone(s, id, past),
+        "closing the gap up to the first listed day makes room again");
+}
+
+// Moving a reminder's date or repeat starts its done-tracking afresh: the old
+// marks belong to days it no longer falls on.
+void testEditedReminderStartsOpen() {
+  State& s = fresh();
+  const int32_t fri = day(2026, 12, 18);
+  const uint32_t id = addReminder(s, reminder(fri, 9 * 60));
+  Reminder edited = *findReminder(s, id);
+  edited.day = fri - 2;
+  check(updateReminder(s, edited), "the edit is saved");
+  const Reminder& r = *findReminder(s, id);
+  check(!reminderDone(r, fri - 2), "moved two days earlier, it is not done");
+  Occurrence out[4];
+  check(overdueReminders(s, fri - 1, out, 4) == 1 && out[0].day == fri - 2, "and it goes overdue the day after");
+  check(nextAlertUtc(s, localUtc(fri - 3, 0, kNewYork), kNewYork, true) == localUtc(fri - 2, 9 * 60, kNewYork),
+        "and it alerts on its new day");
+
+  const uint32_t pills = addReminder(s, reminder(fri - 7, 8 * 60, Repeat::Daily));
+  markReminderDone(s, pills, fri - 7);
+  markReminderDone(s, pills, fri - 5);
+  Reminder weekly = *findReminder(s, pills);
+  weekly.repeat = Repeat::Weekly;
+  updateReminder(s, weekly);
+  check(findReminder(s, pills)->doneAheadCount == 0 && !reminderDone(*findReminder(s, pills), fri),
+        "a new repeat drops the old marks");
+
+  markReminderDone(s, pills, fri - 7);
+  Reminder renamed = *findReminder(s, pills);
+  std::snprintf(renamed.title, sizeof(renamed.title), "%s", "VITAMINS");
+  updateReminder(s, renamed);
+  check(reminderDone(*findReminder(s, pills), fri - 7), "a new title alone keeps what was done");
+  Reminder ghost;
+  ghost.id = 999;
+  check(!updateReminder(s, ghost), "an unknown id is refused");
 }
 
 void testUnsetClockTicksNothing() {
@@ -530,6 +596,7 @@ int main() {
   testCivilRoundTrip();
   testRepeats();
   testExceptions();
+  testPastExceptionsMakeRoom();
   testLocalUtc();
   testDailyOn();
   testAddAndRemove();
@@ -548,10 +615,12 @@ int main() {
   testRenamedTaskDoesNotPayAgain();
   testWeekdaysEditedAfterTick();
   testClockSetBackPaysNothing();
+  testForwardClockErrorRecovers();
   testHistoryWindow();
   testOneOffs();
   testReminderDoneAndOverdue();
   testDoneAheadOverflow();
+  testEditedReminderStartsOpen();
   testUnsetClockTicksNothing();
   testEarliest();
   testWindowStart();

@@ -37,6 +37,33 @@ ICONS=../../freeink-sdk/libs/assets/Icons
   -o "$BUILD_DIR/test_calscreens"
 "$BUILD_DIR/test_calscreens"
 
+# ---- Stack on the device ------------------------------------------------------
+# x86 runs these with an 8MB stack and hides what the ESP32-S3 loop task (24KB)
+# cannot afford: assigning `State{}` once built a 58KB temporary in parse. The
+# device compiler's own frame sizes, held to a budget per function, for the
+# calendar's logic; the screens' frames are the shared UI toolkit's.
+XTENSA="$HOME/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-g++"
+if [ -x "$XTENSA" ]; then
+  STACK_BUDGET=512
+  over=""
+  for src in CalendarCore CalendarStore CalendarModels; do
+    "$XTENSA" -std=gnu++2a -Os -fno-exceptions -fno-rtti -fstack-usage -Wno-comment \
+      -I$CAL -I$CLOCK -I$WALLET -I../../lib/Utf8 -I../../lib/EpdFont -I"$SDK/include" -I"$ICONS/include" \
+      -c "$CAL/$src.cpp" -o "$BUILD_DIR/$src.xt.o"
+    over="$over$(awk -F'\t' -v b=$STACK_BUDGET '$2 + 0 > b {printf "\n    %s: %s bytes", $1, $2}' "$BUILD_DIR/$src.xt.su")"
+  done
+  if [ -n "$over" ]; then
+    echo "FAIL  calendar stack: functions over $STACK_BUDGET bytes on the device:$over"
+    exit 1
+  fi
+  echo "ok    calendar stack: every function within $STACK_BUDGET bytes on the device"
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL  calendar stack: no xtensa toolchain at $XTENSA (a skip is a failure in CI: the toolchain should be present here)"
+  exit 1
+else
+  echo "SKIP  calendar stack: no xtensa toolchain at $XTENSA"
+fi
+
 # ---- The seam: main.cpp knows the calendar in one marked place ---------------
 # Read, not linked: main.cpp cannot link on a laptop. The agenda's midnight
 # redraw rides the timer wake's "brought something" path, which is what boots

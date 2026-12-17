@@ -253,7 +253,7 @@ uint8_t buildDay(toybox::Screen& screen, const fui::Rect& body, const DayModel& 
     ++shown;
   }
   if (model.first + shown < model.count) {
-    char label[16];
+    char label[20];
     std::snprintf(label, sizeof(label), "MORE (%d)", model.count - model.first - shown);
     appButton(screen, label, ActionMore, fui::makeRect(body.x, moreTop, body.width, kDayRow), toybox::rowStyles());
   }
@@ -298,7 +298,7 @@ void buildWeek(toybox::Screen& screen, const fui::Rect& body, const WeekModel& m
       y = static_cast<int16_t>(y + 34);
     }
     if (day.more > 0) {
-      char more[8];
+      char more[12];
       std::snprintf(more, sizeof(more), "+%u", day.more);
       textIn(screen, fui::makeRect(col.x, y, col.width, 30), more, toybox::kSmallFont, kRowCut, fui::TextAlign::Center);
     }
@@ -335,7 +335,7 @@ fui::Rect buildMonth(toybox::Screen& screen, const fui::Rect& body, const MonthM
                                       static_cast<int16_t>(top + (i / 7) * cellH), cellW, cellH);
     hairline(screen, r.x, r.y, r.width);
     if (cell.dayOfMonth == 0) continue;
-    char number[4];
+    char number[12];
     std::snprintf(number, sizeof(number), "%u", cell.dayOfMonth);
     [[maybe_unused]] const fui::Color ink = cell.today ? fui::Color::White : fui::Color::Black;
     // A streak calendar: a day whose tasks were all done is a solid disc,

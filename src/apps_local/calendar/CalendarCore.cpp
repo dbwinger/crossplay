@@ -3,6 +3,7 @@
 #include <climits>
 #include <cstring>
 #include <ctime>
+#include <new>
 
 #include "../clock/ClockCore.h"
 #include "../clock/ClockZone.h"
@@ -318,6 +319,19 @@ uint32_t addReminder(State& s, const Reminder& r) {
   if (copy.doneBefore < copy.day) copy.doneBefore = copy.day;
   return addTo(s, s.reminders, copy);
 }
+bool updateReminder(State& s, const Reminder& edited) {
+  Reminder* r = findReminder(s, edited.id);
+  if (r == nullptr) return false;
+  const bool moved = edited.day != r->day || edited.repeat != r->repeat;
+  *r = edited;
+  r->used = true;
+  r->snoozeUntilUtc = 0;
+  if (moved) {
+    r->doneBefore = r->day;
+    r->doneAheadCount = 0;
+  }
+  return true;
+}
 uint32_t addDaily(State& s, const DailyTask& t) { return addTo(s, s.daily, t); }
 uint32_t addOneOff(State& s, const OneOff& o) { return addTo(s, s.oneOffs, o); }
 
@@ -350,9 +364,19 @@ bool removeById(State& s, const uint32_t id) {
   return false;
 }
 
-bool exceptEvent(State& s, const uint32_t id, const int32_t day) {
+bool exceptEvent(State& s, const uint32_t id, const int32_t day, const int32_t today) {
   Event* e = findEvent(s, id);
-  if (e == nullptr || e->exceptionCount >= kMaxExceptions) return false;
+  if (e == nullptr) return false;
+  if (e->exceptionCount >= kMaxExceptions) {
+    // A deleted day already past changes nothing ahead: those make room.
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < e->exceptionCount; ++i) {
+      if (e->exceptions[i] >= today) e->exceptions[kept++] = e->exceptions[i];
+    }
+    for (uint8_t i = kept; i < e->exceptionCount; ++i) e->exceptions[i] = 0;
+    e->exceptionCount = kept;
+    if (kept >= kMaxExceptions) return false;
+  }
   e->exceptions[e->exceptionCount++] = day;
   return true;
 }
@@ -513,6 +537,13 @@ TickResult tickDaily(State& s, const uint32_t id, const int32_t today) {
   DayTicks* ticks = ticksFor(s, today, /*create=*/true);
   if (ticks != nullptr && !dailyTicked(s, id, today) && ticks->count < kMaxDaily) ticks->ids[ticks->count++] = id;
 
+  // A day back is a clock set back, and pays nothing. More than that is a
+  // clock that was wrong ahead and has been corrected: its ledger is not a
+  // record of days already paid.
+  if (today < s.paidDay - 1) {
+    s.paidDay = today - 1;
+    if (s.bonusDay >= today) s.bonusDay = today - 1;
+  }
   if (today < s.paidDay) return result;
   if (today > s.paidDay) {
     s.paidDay = today;
@@ -566,25 +597,17 @@ void untickOneOff(State& s, const uint32_t id) {
   if (OneOff* o = findOneOff(s, id)) o->doneDay = -1;
 }
 
-void markReminderDone(State& s, const uint32_t id, const int32_t occ) {
+bool markReminderDone(State& s, const uint32_t id, const int32_t occ) {
   Reminder* r = findReminder(s, id);
-  if (r == nullptr || reminderDone(*r, occ)) return;
+  if (r == nullptr || reminderDone(*r, occ)) return true;
   const int32_t oldest = nextOccurrence(r->day, r->repeat, r->doneBefore);
   if (occ == oldest) {
     advanceDoneBefore(*r, occ);
-    return;
+    return true;
   }
-  if (r->doneAheadCount == kMaxDoneAhead) {
-    // No room to list it: the oldest open occurrence is marked done to make
-    // some, as the design allows.
-    advanceDoneBefore(*r, oldest);
-    if (reminderDone(*r, occ)) return;
-    if (occ == nextOccurrence(r->day, r->repeat, r->doneBefore)) {
-      advanceDoneBefore(*r, occ);
-      return;
-    }
-  }
+  if (r->doneAheadCount == kMaxDoneAhead) return false;
   r->doneAhead[r->doneAheadCount++] = occ;
+  return true;
 }
 
 bool unmarkReminderDone(State& s, const uint32_t id, const int32_t occ) {
@@ -631,6 +654,31 @@ uint8_t overdueReminders(const State& s, const int32_t today, Occurrence* out, c
   return n;
 }
 
+uint8_t overdueByReminder(const State& s, const int32_t today, Overdue* out, const uint8_t cap, uint8_t& total) {
+  uint8_t n = 0;
+  total = 0;
+  for (const Reminder& r : s.reminders) {
+    if (!r.used) continue;
+    Overdue o{r.id, kNoDay, 0};
+    for (int32_t d = nextOccurrence(r.day, r.repeat, r.doneBefore); d != kNoDay && d < today;
+         d = nextOccurrence(r.day, r.repeat, d + 1)) {
+      if (reminderDone(r, d)) continue;
+      if (o.count == 0) o.oldest = d;
+      if (o.count < UINT16_MAX) ++o.count;
+    }
+    if (o.count == 0) continue;
+    ++total;
+    int at = n;
+    while (at > 0 && out[at - 1].oldest > o.oldest) --at;
+    if (at >= cap) continue;
+    const int last = n < cap ? n : cap - 1;
+    for (int j = last; j > at; --j) out[j] = out[j - 1];
+    out[at] = o;
+    if (n < cap) ++n;
+  }
+  return n;
+}
+
 uint8_t oneOffsOn(const State& s, const int32_t day, const int32_t today, uint32_t* out, const uint8_t cap) {
   uint8_t n = 0;
   for (const OneOff& o : s.oneOffs) {
@@ -653,6 +701,11 @@ void pruneHistory(State& s, const int32_t today) {
   for (DayTicks& h : s.history) {
     if (h.day >= 0 && h.day < today - kHistoryDays + 1) h = DayTicks{};
   }
+}
+
+void reset(State& s) {
+  s.~State();
+  new (&s) State();
 }
 
 }  // namespace calcore

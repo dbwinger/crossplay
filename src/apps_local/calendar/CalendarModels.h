@@ -18,6 +18,10 @@ struct RowRef {
   int32_t day = 0;
 };
 
+// The most overdue reminders listed on today; the rest are counted in the
+// section's heading, so the day's own tasks are never pushed off.
+constexpr uint8_t kMaxOverdueRows = 5;
+
 struct DayRows {
   Row rows[kMaxDayRows];
   RowRef refs[kMaxDayRows];
@@ -29,14 +33,15 @@ struct DayRows {
   // fillDay's working space: kilobytes, so it lives here, wherever the caller
   // allocated this (the activity, once), rather than on a task's stack.
   struct Scratch {
-    calcore::Occurrence overdue[kMaxDayRows];
+    calcore::Overdue overdue[kMaxOverdueRows];
     uint32_t oneOffs[calcore::kMaxOneOff];
     uint16_t slots[calcore::kMaxEvents + calcore::kMaxReminders];  // event i, or kMaxEvents + reminder i
     int16_t keys[calcore::kMaxEvents + calcore::kMaxReminders];
   } scratch;
 };
 
-// The spec's order: on today, the overdue reminders (oldest first); then the
+// The spec's order: on today, the overdue reminders (oldest first, one row
+// each, with how many more days it was missed); then the
 // day's tasks, daily before one-off; then its schedule, all-day items first
 // and the rest by time. A section with nothing in it is left out. Ticks can be
 // changed only on today with the clock trusted; a reminder can be marked done

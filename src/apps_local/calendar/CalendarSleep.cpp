@@ -125,7 +125,7 @@ bool drawAsleep(GfxRenderer& renderer) {
   calcore::civilOf(today, year, month, dayOfMonth);
   char date[32];
   std::snprintf(date, sizeof(date), "%d %s %d", dayOfMonth, kMonthNames[month - 1], year);
-  char earned[40] = "";
+  char earned[48] = "";
   if (rows->dailyDue > 0) {
     const int money = rows->dailyTicked * wallet::kDailyTaskPay + rows->oneOffsDone * wallet::kOneOffTaskPay +
                       (s.bonusDay == today ? wallet::kDailyBonus : 0);

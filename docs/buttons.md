@@ -130,19 +130,19 @@ grep -rl "Button::Up\|Button::Down" src/apps_local/*/ | cut -d/ -f3 | sort -u
 
 | Button       | Apps that read it | Exists on X4 Pro |
 | ------------ | ----------------- | ---------------- |
-| Back         | 40                | as a swipe       |
+| Back         | 41                | as a swipe       |
 | Confirm      | 6                 | **no**           |
 | Left / Right | 2                 | **no**           |
-| Up / Down    | 21                | **yes**          |
+| Up / Down    | 22                | **yes**          |
 
-Eighteen of the forty-four directories use Back and nothing else.
+Eighteen of the forty-five directories use Back and nothing else.
 
 > **The finding below was true when it was written, in August 2026, and it is
 > not true any more.** It said the two real keys were unused by every game we
 > had built, and that the only apps touching them were the reader-shaped ones.
-> Twenty-one apps read Up/Down today and ten of them are games: Blockfall, Camp to Empire,
+> Twenty-two apps read Up/Down today and ten of them are games: Blockfall, Camp to Empire,
 > Checkers, Connect Four, Forehead, Picross, Sea Salt, Toy Battle, Wavelength and Yahtzee,
-> alongside Clock, Hacker News, Instapaper, Learn, Notes, Reading Stats, RSS, Wallpapers,
+> alongside Calendar, Clock, Hacker News, Instapaper, Learn, Notes, Reading Stats, RSS, Wallpapers,
 > Weather (its pages of places), Wikipedia and xkcd.
 > Study reads the reader's PageForward/PageBack instead, which honor the
 > side-button layout setting and are not counted here. The rule in section 4 is

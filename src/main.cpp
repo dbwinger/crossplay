@@ -49,9 +49,9 @@
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "apps_local/Shelf.h"
+#include "apps_local/calendar/CalendarRing.h"    // fork-local seam: Calendar
 #include "apps_local/clock/ClockRing.h"          // fork-local seam: Clock
 #include "apps_local/clock/ClockRingActivity.h"  // fork-local seam: Clock
-#include "apps_local/calendar/CalendarRing.h"    // fork-local seam: Calendar
 #include "apps_local/live/LiveEngine.h"
 #include "apps_local/powerprobe/PowerProbe.h"
 
@@ -96,7 +96,7 @@ static constexpr uint64_t kTimerWakeMicros = static_cast<uint64_t>(CROSSPLAY_TIM
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/DeviceReport.h"
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#if (FREEINK_DEVICE_PICCO || FREEINK_DEVICE_STICKY) && !defined(SIMULATOR)
 #include "network/WolfsslPsramAllocators.h"
 #endif
 #include "nvs.h"
@@ -808,7 +808,7 @@ void setup() {
 
   powerManager.begin();
 
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
+#if (FREEINK_DEVICE_PICCO || FREEINK_DEVICE_STICKY) && !defined(SIMULATOR)
   useWolfsslPsramAllocators();
 #endif
 

@@ -16,9 +16,9 @@
 #include "battleship/BattleshipActivity.h"
 #include "blockfall/BlockfallActivity.h"
 #include "calculator/CalculatorActivity.h"
+#include "calendar/CalendarActivity.h"
 #include "checkers/CheckersActivity.h"
 #include "chess/ChessActivity.h"
-#include "calendar/CalendarActivity.h"
 #include "clock/ClockActivity.h"
 #include "connectfour/ConnectFourActivity.h"
 #include "connections/ConnectionsActivity.h"
@@ -33,12 +33,13 @@
 #include "instapaper/InstapaperActivity.h"
 #include "jaipur/JaipurActivity.h"
 #include "knucklebones/KnucklebonesActivity.h"
+#include "learn/LearnActivity.h"
+#include "lichess/LichessActivity.h"
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
-#include "learn/LearnActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
 #include "rss/RssActivity.h"
 #include "seasalt/SeaSaltActivity.h"
@@ -92,6 +93,8 @@ constexpr shelf::Item kGames[] = {
     {"CAMP TO EMPIRE", &icon_empire_32, &EmpireActivity::create},
     // Appended, so no row above it moves under a thumb that knows where it was.
     {"BLOCKFALL", &icon_blockfall_32, &BlockfallActivity::create},
+    // Appended, so no row above it moves.
+    {"LICHESS", &icon_lichess_32, &LichessActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},
@@ -413,7 +416,6 @@ bool openByTitle(const char* title, GfxRenderer& renderer, MappedInputManager& m
   }
   return openItem(folder, item, renderer, mappedInput);
 }
-
 
 // A folder's titles, by row, for the conversions in ShelfHidden.h.
 auto titlesOf(const int folder) {

@@ -25,6 +25,7 @@ upstream's and covers the reader, not these.
 | [`clock.md`](clock.md) | Alarms and timers that ring from anywhere, a clock with other zones, a stopwatch, and setting the time by hand. Sticky only. |
 | [`calendar.md`](calendar.md) | Events, reminders and tasks with alerts that ring through CLOCK, daily tasks that pay into CAMP TO EMPIRE, and an agenda on the sleep screen. Sticky only. |
 | [`empire.md`](empire.md) | Camp to Empire: a city built with Money paid by right answers in LEARN and tasks ticked in CALENDAR, the wallet they share, and its files on the card. |
+| [`lichess.md`](lichess.md) | Real-time games on lichess.org through the Board API: signing in with a token, the two network workers, and what the simulator can and cannot show. |
 
 ## The rules a game implements
 

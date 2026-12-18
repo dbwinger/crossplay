@@ -507,3 +507,6 @@ blockfall_rotate = rotate-cw
 blockfall_drop   = arrow-down-to-line
 blockfall_rotate_left = rotate-ccw
 blockfall_hold   = archive
+# LICHESS: the knight, which is the Lichess mark. Vendored Lucide gained the
+# chess pieces after `crown` was picked for CHESS.
+lichess          = chess-knight

@@ -73,6 +73,7 @@ void CheckersActivity::loadHistory() {
 void CheckersActivity::recordResult() {
   if (resultRecorded) return;
   resultRecorded = true;
+  if (sharedDevice) return;
 
   const ck::Outcome result = ck::outcome(game);
   const bool won = (seat == ck::kLight && result == ck::Outcome::LightWins) ||
@@ -121,9 +122,10 @@ void CheckersActivity::clearPick() {
   destinationCount = 0;
 }
 
-void CheckersActivity::beginSoloGame() {
+void CheckersActivity::beginGame(const bool shared) {
   ck::start(game);
   seat = ck::kLight;
+  sharedDevice = shared;
   resultRecorded = false;
   clearPick();
   goTo(ck::Screen::Board);
@@ -155,6 +157,7 @@ void CheckersActivity::onMatchStart(const bool goesFirst) {
   // does not deal: the whole board travels on every move, so its first delivery
   // is the real one.
   seat = goesFirst ? ck::kLight : ck::kDarkSeat;
+  sharedDevice = false;
   resultRecorded = false;
   clearPick();
   // BOTH sides deal, unlike Knucklebones where only the first mover does.
@@ -182,6 +185,7 @@ void CheckersActivity::onRematch() { onMatchStart(play.goesFirst()); }
 
 void CheckersActivity::onLinkEnded() {
   seat = ck::kLight;
+  sharedDevice = false;
   clearPick();
   goTo(ck::Screen::Menu);
 }
@@ -296,6 +300,7 @@ void CheckersActivity::gameLoop() {
           if (ck::play(game, move)) {
             clearPick();
             if (inMatch()) play.play(game);
+            if (sharedDevice && !ck::over(game)) seat = game.turn;
             requestUpdate();
           }
           return;
@@ -325,7 +330,10 @@ void CheckersActivity::gameLoop() {
     case checkui::ActionMenuRow:
       switch (static_cast<checkui::MenuRow>(event.value)) {
         case checkui::MenuRow::Play:
-          beginSoloGame();
+          beginGame(false);
+          return;
+        case checkui::MenuRow::PlayFriend:
+          beginGame(true);
           return;
         case checkui::MenuRow::PlayNearby:
           enterLink(linkplay::GameId::Checkers);
@@ -353,7 +361,7 @@ void CheckersActivity::gameLoop() {
         proposeRematch();
         return;
       }
-      beginSoloGame();
+      beginGame(sharedDevice);
       return;
 
     case checkui::ActionDone:
@@ -421,6 +429,7 @@ void CheckersActivity::gameRender() {
       model.seat = seat;
       model.yourTurn = inMatch() ? linkYourTurn() : game.turn == seat;
       model.opponentName = inMatch() ? opponentName() : nullptr;
+      model.sharedDevice = sharedDevice;
       checkui::buildBoard(surface, model);
       break;
     }
@@ -431,6 +440,7 @@ void CheckersActivity::gameRender() {
       model.yourPieces = ck::pieceCount(game, seat);
       model.theirPieces = ck::pieceCount(game, seat == ck::kLight ? ck::kDarkSeat : ck::kLight);
       model.opponentName = inMatch() ? opponentName() : nullptr;
+      model.sharedDevice = sharedDevice;
       checkui::buildResult(surface, model);
       break;
     }

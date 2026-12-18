@@ -17,7 +17,7 @@ enum : fui::ActionId {
   ActionDone = 4,
 };
 
-enum class MenuRow : int { Play = 0, PlayNearby, HowTo, Count };
+enum class MenuRow : int { Play = 0, PlayFriend, PlayNearby, HowTo, Count };
 
 struct MenuModel {
   const char* nearbyName = nullptr;
@@ -48,6 +48,9 @@ struct BoardModel {
   uint8_t seat = connectfour::kLight;
   bool yourTurn = true;
   const char* opponentName = nullptr;
+  // Two people taking turns on this device: the capsule names a colour, not
+  // "you" and "them".
+  bool sharedDevice = false;
 };
 
 struct ResultModel {
@@ -61,6 +64,7 @@ struct ResultModel {
   // rather than a second opinion about where it was.
   int line[connectfour::kLine] = {-1, -1, -1, -1};
   const char* opponentName = nullptr;
+  bool sharedDevice = false;
 };
 
 // A cell's rect, and the inverse a tap goes through. Forty-two cells against a

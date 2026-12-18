@@ -41,7 +41,7 @@ class ConnectFourActivity final : public linkplay::LinkActivity {
   void gameRender() override;
 
  private:
-  void beginSoloGame();
+  void beginGame(bool shared);
   void takeOpponentTurn();
   void goTo(connectfour::Screen next);
   // The last finished game and the running tally, for the menu's ornament.
@@ -72,6 +72,10 @@ class ConnectFourActivity final : public linkplay::LinkActivity {
   // Which colour this device plays. Light in a solo game; the coin toss decides
   // it in a match, and nothing else in the app has to learn seats exist.
   uint8_t seat = connectfour::kLight;
+  // Two people sharing this device. `seat` then follows the turn, so every
+  // "is it mine" check reads true for whoever is holding it, and nothing is
+  // recorded: the tally is this device against its opponents.
+  bool sharedDevice = false;
 
   linkplay::Play<connectfour::Game> play;
 

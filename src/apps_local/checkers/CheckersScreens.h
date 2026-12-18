@@ -17,7 +17,7 @@ enum : fui::ActionId {
   ActionDone = 4,
 };
 
-enum class MenuRow : int { Play = 0, PlayNearby, HowTo, Count };
+enum class MenuRow : int { Play = 0, PlayFriend, PlayNearby, HowTo, Count };
 
 struct MenuModel {
   const char* nearbyName = nullptr;
@@ -65,6 +65,10 @@ struct BoardModel {
   // A capture is available, so every legal move is one.
   bool mustTake = false;
   const char* opponentName = nullptr;
+  // Two people taking turns on this device. The board already turns to face
+  // whoever moves (`seat` follows the turn); this names the sides by colour
+  // instead of "you" and "them".
+  bool sharedDevice = false;
 };
 
 struct ResultModel {
@@ -73,6 +77,7 @@ struct ResultModel {
   int yourPieces = 0;
   int theirPieces = 0;
   const char* opponentName = nullptr;
+  bool sharedDevice = false;
 };
 
 // A square's rect, and its exact inverse. Sixty-four squares against a

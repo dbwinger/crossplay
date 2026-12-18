@@ -110,6 +110,9 @@ Yahtzee, Knucklebones, Battleship, Jaipur, Sea Salt, Toy Battle, Go and Hex. Put
 two devices next to each other and they find one another. No pairing screen, no
 room code, no account, no router, no internet.
 
+Five play two people on one device, too, under **2 PLAYERS** or the opponent
+setting: Chess, Checkers, Connect Four, Go and Hex.
+
 ### Why it is shaped like this
 
 The decisions are written down rather than remembered. Each of these is the

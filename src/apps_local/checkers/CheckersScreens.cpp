@@ -135,6 +135,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   fui::ListItem rows[static_cast<int>(MenuRow::Count)] = {};
   rows[static_cast<int>(MenuRow::Play)].label = "PLAY";
   rows[static_cast<int>(MenuRow::Play)].actionValue = static_cast<int16_t>(MenuRow::Play);
+  rows[static_cast<int>(MenuRow::PlayFriend)].label = "2 PLAYERS";
+  rows[static_cast<int>(MenuRow::PlayFriend)].actionValue = static_cast<int16_t>(MenuRow::PlayFriend);
   rows[static_cast<int>(MenuRow::PlayNearby)].label = "PLAY NEARBY";
   rows[static_cast<int>(MenuRow::PlayNearby)].subtitle = model.nearbyName;
   rows[static_cast<int>(MenuRow::PlayNearby)].actionValue = static_cast<int16_t>(MenuRow::PlayNearby);
@@ -339,7 +341,13 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model) {
   fui::ButtonProps status;
   // "YOU MUST TAKE" is the caption for the corner marks below: the marks show
   // WHICH pieces, the capsule says why there are so few of them.
-  status.label = model.yourTurn ? (model.mustTake ? "YOU MUST TAKE" : "YOUR MOVE") : "THEIR MOVE";
+  if (model.sharedDevice) {
+    const bool white = model.seat == ck::kLight;
+    status.label =
+        model.mustTake ? (white ? "WHITE MUST TAKE" : "BLACK MUST TAKE") : (white ? "WHITE TO MOVE" : "BLACK TO MOVE");
+  } else {
+    status.label = model.yourTurn ? (model.mustTake ? "YOU MUST TAKE" : "YOUR MOVE") : "THEIR MOVE";
+  }
   status.action = fui::NO_ACTION;
   status.borderEdges = fui::EdgesNone;
   const fui::Rect capsule = screen.takeBottom(toybox::kPillHeight, toybox::kGutter);
@@ -403,8 +411,10 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model) {
       fui::TextStyle label;
       label.font = toybox::kTileFont;
       label.align = fui::TextAlign::Left;
-      screen.target().text(fui::makeRect(boardLeft(device), static_cast<int16_t>(cy - 11), kLabelWidth, 22),
-                           row == 0 ? "THEM" : "YOU", label);
+      const char* name = row == 0 ? "THEM" : "YOU";
+      if (model.sharedDevice) name = filled ? "BLACK" : "WHITE";
+      screen.target().text(fui::makeRect(boardLeft(device), static_cast<int16_t>(cy - 11), kLabelWidth, 22), name,
+                           label);
       for (int i = 0; i < held; ++i) {
         const int16_t cx = static_cast<int16_t>(boardLeft(device) + kLabelWidth + kSmall + i * kPitch);
         toybox::disc(screen, cx, cy, kSmall, fui::Color::Black);
@@ -462,7 +472,11 @@ void buildResult(toybox::Screen& screen, const ResultModel& model) {
                    (model.seat == ck::kDarkSeat && model.outcome == ck::Outcome::DarkWins);
 
   fui::HeaderProps header;
-  header.title = model.outcome == ck::Outcome::Draw ? "A DRAW" : (won ? "YOU WIN" : "THEY WIN");
+  if (model.sharedDevice && model.outcome != ck::Outcome::Draw) {
+    header.title = model.outcome == ck::Outcome::LightWins ? "WHITE WINS" : "BLACK WINS";
+  } else {
+    header.title = model.outcome == ck::Outcome::Draw ? "A DRAW" : (won ? "YOU WIN" : "THEY WIN");
+  }
   header.borderEdges = fui::EdgesNone;
   toybox::headerBand(screen, header);
   screen.insetContent(fui::Insets{toybox::kGutter * 3, toybox::kMargin, toybox::kMargin, toybox::kMargin});
@@ -484,6 +498,13 @@ void buildResult(toybox::Screen& screen, const ResultModel& model) {
   big.font = toybox::kDisplayFont;
   big.align = fui::TextAlign::Center;
   screen.target().text(fui::makeRect(area.x, static_cast<int16_t>(area.y + 50), area.width, 70), line, big);
+  if (model.sharedDevice) {
+    fui::TextStyle sides;
+    sides.font = toybox::kTileFont;
+    sides.align = fui::TextAlign::Center;
+    screen.target().text(fui::makeRect(area.x, static_cast<int16_t>(area.y + 20), area.width, 24),
+                         model.seat == ck::kLight ? "WHITE - BLACK" : "BLACK - WHITE", sides);
+  }
 
   if (model.outcome == ck::Outcome::Draw) {
     fui::TextStyle body;

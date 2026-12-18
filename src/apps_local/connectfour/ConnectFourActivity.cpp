@@ -73,6 +73,7 @@ void ConnectFourActivity::loadHistory() {
 void ConnectFourActivity::recordResult() {
   if (resultRecorded) return;
   resultRecorded = true;
+  if (sharedDevice) return;
 
   const bool won = (seat == c4::kLight && game.outcome == c4::Outcome::LightWins) ||
                    (seat == c4::kDark && game.outcome == c4::Outcome::DarkWins);
@@ -123,9 +124,10 @@ void ConnectFourActivity::goTo(const c4::Screen next) {
   requestUpdate();
 }
 
-void ConnectFourActivity::beginSoloGame() {
+void ConnectFourActivity::beginGame(const bool shared) {
   c4::start(game);
   seat = c4::kLight;
+  sharedDevice = shared;
   resultRecorded = false;
   goTo(c4::Screen::Board);
 }
@@ -153,6 +155,7 @@ const char* ConnectFourActivity::linkHeadline() const {
 void ConnectFourActivity::onMatchStart(const bool goesFirst) {
   // start() puts light to move, so whoever goes first IS light.
   seat = goesFirst ? c4::kLight : c4::kDark;
+  sharedDevice = false;
   resultRecorded = false;
   // BOTH sides deal. Connect Four has no randomness: the opening board is
   // empty on any device, so start() is identical on both and there is nothing
@@ -192,6 +195,7 @@ void ConnectFourActivity::onRematch() { onMatchStart(play.goesFirst()); }
 
 void ConnectFourActivity::onLinkEnded() {
   seat = c4::kLight;
+  sharedDevice = false;
   goTo(c4::Screen::Menu);
 }
 
@@ -273,6 +277,7 @@ void ConnectFourActivity::gameLoop() {
       // visibly blinks and comes back the same, which is what a bug looks like.
       if (!c4::drop(game, column)) return;
       if (inMatch()) play.play(game);
+      if (sharedDevice) seat = game.turn;
       requestUpdate();
       return;
     }
@@ -283,7 +288,10 @@ void ConnectFourActivity::gameLoop() {
     case c4ui::ActionMenuRow:
       switch (static_cast<c4ui::MenuRow>(event.value)) {
         case c4ui::MenuRow::Play:
-          beginSoloGame();
+          beginGame(false);
+          return;
+        case c4ui::MenuRow::PlayFriend:
+          beginGame(true);
           return;
         case c4ui::MenuRow::PlayNearby:
           enterLink(linkplay::GameId::ConnectFour);
@@ -311,7 +319,7 @@ void ConnectFourActivity::gameLoop() {
         proposeRematch();
         return;
       }
-      beginSoloGame();
+      beginGame(sharedDevice);
       return;
 
     case c4ui::ActionDone:
@@ -369,6 +377,7 @@ void ConnectFourActivity::gameRender() {
       model.seat = seat;
       model.yourTurn = inMatch() ? linkYourTurn() : game.turn == seat;
       model.opponentName = inMatch() ? opponentName() : nullptr;
+      model.sharedDevice = sharedDevice;
       c4ui::buildBoard(surface, model);
       break;
     }
@@ -385,6 +394,7 @@ void ConnectFourActivity::gameRender() {
       else if (game.outcome == c4::Outcome::DarkWins)
         c4::winningLine(game, c4::kDark, model.line);
       model.opponentName = inMatch() ? opponentName() : nullptr;
+      model.sharedDevice = sharedDevice;
       c4ui::buildResult(surface, model);
       break;
     }

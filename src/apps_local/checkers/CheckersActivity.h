@@ -41,7 +41,7 @@ class CheckersActivity final : public linkplay::LinkActivity {
   void gameRender() override;
 
  private:
-  void beginSoloGame();
+  void beginGame(bool shared);
   void takeOpponentTurn();
   void goTo(checkers::Screen next);
   void clearPick();
@@ -73,6 +73,11 @@ class CheckersActivity final : public linkplay::LinkActivity {
   // Which seat this device plays. Light in a solo game; the coin toss decides
   // it in a match, and nothing else in the app has to learn seats exist.
   uint8_t seat = checkers::kLight;
+  // Two people sharing this device. `seat` then follows the turn, so the board
+  // turns to face whoever moves and every "is it mine" check reads true for
+  // them, and nothing is recorded: the tally is this device against its
+  // opponents.
+  bool sharedDevice = false;
 
   // The square in hand and where it may land. Owned here because it is the one
   // piece of state between two taps, but computed by the flow from the rules'

@@ -23,6 +23,9 @@ constexpr int kMaxLevel = 15;
 
 enum Kind : uint8_t { I = 0, O, T, S, Z, J, L };
 
+// The hold slot before anything has been set aside.
+constexpr uint8_t kNoPiece = 0xFF;
+
 enum class Status : uint8_t { Playing, Over };
 
 struct Piece {
@@ -46,8 +49,13 @@ struct Game {
   uint32_t score = 0;
   uint16_t lines = 0;
   uint8_t level = 1;
-  // Rows the most recent lock cleared, 0 to 4.
+  // Rows the most recent lock cleared, 0 to 4, and the points they scored.
   uint8_t lastCleared = 0;
+  uint32_t lastPoints = 0;
+  // The piece set aside, kNoPiece until the first hold. A hold is spent until
+  // the piece it brought in settles, so it cannot be swapped back and forth.
+  uint8_t hold = kNoPiece;
+  bool holdUsed = false;
   Status status = Status::Playing;
 };
 
@@ -220,7 +228,8 @@ inline void lock(Game& game) {
 
   const int cleared = clearFullRows(game);
   game.lastCleared = static_cast<uint8_t>(cleared);
-  game.score += clearPoints(cleared) * game.level;
+  game.lastPoints = clearPoints(cleared) * game.level;
+  game.score += game.lastPoints;
   game.lines = static_cast<uint16_t>(game.lines + cleared);
   const int level = 1 + game.lines / kLinesPerLevel;
   game.level = static_cast<uint8_t>(level > kMaxLevel ? kMaxLevel : level);
@@ -231,6 +240,7 @@ inline void lock(Game& game) {
   }
   game.current = spawnPiece(game.next);
   game.next = drawFromBag(game);
+  game.holdUsed = false;
   if (!fits(game, game.current)) game.status = Status::Over;
 }
 
@@ -278,6 +288,23 @@ inline bool step(Game& game, const bool soft) {
   }
   detail::lock(game);
   return false;
+}
+
+// Sets the falling piece aside: the held one comes back in at the top, or the
+// next piece if nothing was held yet. False once spent for this piece.
+inline bool holdPiece(Game& game) {
+  if (over(game) || game.holdUsed) return false;
+  const uint8_t setAside = game.current.kind;
+  if (game.hold == kNoPiece) {
+    game.current = spawnPiece(game.next);
+    game.next = detail::drawFromBag(game);
+  } else {
+    game.current = spawnPiece(game.hold);
+  }
+  game.hold = setAside;
+  game.holdUsed = true;
+  if (!fits(game, game.current)) game.status = Status::Over;
+  return true;
 }
 
 // Straight to the floor and settle, two points a row. Returns the rows fallen.

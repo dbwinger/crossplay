@@ -144,55 +144,68 @@ void BlockfallActivity::recordResult() {
 #endif
 }
 
-// Taps on the four controls, the side keys, and gravity. Every change goes
-// through one edit so render never sees a piece half moved.
-void BlockfallActivity::handlePlayInput() {
+void BlockfallActivity::readTouch(int& moveX, int& turn, bool& drop, bool& hold) {
   namespace fui = freeink::ui;
+  int tapX = 0;
+  int tapY = 0;
+  if (!interactionsReady || !mappedInput.wasScreenTapped(tapX, tapY)) return;
+  fui::InputSnapshot input;
+  input.touchReleased = true;
+  input.touchX = static_cast<int16_t>(tapX);
+  input.touchY = static_cast<int16_t>(tapY);
+  switch (interactions.route(input).action) {
+    case blockui::ActionLeft:
+      moveX = -1;
+      break;
+    case blockui::ActionRight:
+      moveX = 1;
+      break;
+    case blockui::ActionRotate:
+      turn = 1;
+      break;
+    case blockui::ActionTurnLeft:
+      turn = -1;
+      break;
+    case blockui::ActionHold:
+      hold = true;
+      break;
+    case blockui::ActionDrop:
+      drop = true;
+      break;
+    default:
+      break;
+  }
+}
+
+// The controls, the keys, and gravity. Every change goes through one edit
+// so render never sees a piece half moved.
+void BlockfallActivity::handlePlayInput() {
   using Button = MappedInputManager::Button;
 
   int moveX = 0;
-  bool turn = false;
+  int turn = 0;
   bool nudge = false;
   bool drop = false;
+  bool hold = false;
 
-  // The side keys are aliases for the controls on the panel, never the only
-  // way to play: Up turns, Down nudges one row, the Sticky's third key drops.
-  if (mappedInput.wasPressed(Button::Up)) turn = true;
+  // The keys are aliases for the touches, never the only way to play: Up
+  // turns, Down nudges one row, the Sticky's third key drops, and front Left
+  // and Right, where a device has them, move.
+  if (mappedInput.wasPressed(Button::Left)) moveX = -1;
+  if (mappedInput.wasPressed(Button::Right)) moveX = 1;
+  if (mappedInput.wasPressed(Button::Up)) turn = 1;
   if (mappedInput.wasPressed(Button::Down)) nudge = true;
   if (mappedInput.wasReleased(Button::Confirm)) drop = true;
-
-  int tapX = 0;
-  int tapY = 0;
-  if (interactionsReady && mappedInput.wasScreenTapped(tapX, tapY)) {
-    fui::InputSnapshot input;
-    input.touchReleased = true;
-    input.touchX = static_cast<int16_t>(tapX);
-    input.touchY = static_cast<int16_t>(tapY);
-    switch (interactions.route(input).action) {
-      case blockui::ActionLeft:
-        moveX = -1;
-        break;
-      case blockui::ActionRight:
-        moveX = 1;
-        break;
-      case blockui::ActionRotate:
-        turn = true;
-        break;
-      case blockui::ActionDrop:
-        drop = true;
-        break;
-      default:
-        break;
-    }
-  }
+  readTouch(moveX, turn, drop, hold);
 
   const unsigned long now = millis();
   const bool gravityDue = now - lastStepMs >= bf::gravityMs(game.level);
-  if (moveX == 0 && !turn && !nudge && !drop && !gravityDue) return;
+  if (moveX == 0 && turn == 0 && !nudge && !drop && !hold && !gravityDue) return;
 
   beginEdit();
+  if (hold && bf::holdPiece(game)) lastStepMs = now;
   if (moveX != 0) bf::shift(game, moveX);
-  if (turn) bf::rotate(game, 1);
+  if (turn != 0) bf::rotate(game, turn);
   if (nudge) {
     bf::step(game, true);
     lastStepMs = now;

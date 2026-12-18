@@ -309,6 +309,65 @@ void testAFullWellEndsTheGameAndThenNothingMoves() {
   CHECK(std::memcmp(&settled, &game, sizeof(Game)) == 0);
 }
 
+void testTheFirstHoldTakesTheNextPieceAndSetsTheCurrentAside() {
+  Game game;
+  start(game, 5);
+  const uint8_t falling = game.current.kind;
+  const uint8_t coming = game.next;
+  CHECK(game.hold == kNoPiece);
+  CHECK(holdPiece(game));
+  CHECK(game.hold == falling);
+  CHECK(game.current.kind == coming);
+  CHECK(game.current.y == spawnPiece(coming).y);
+  CHECK(game.next != kNoPiece);
+}
+
+void testAHoldIsSpentUntilThePieceSettles() {
+  Game game;
+  start(game, 5);
+  CHECK(holdPiece(game));
+  const Game spent = game;
+  CHECK(!holdPiece(game));
+  CHECK(std::memcmp(&spent, &game, sizeof(Game)) == 0);
+
+  const uint8_t held = game.hold;
+  hardDrop(game);
+  const uint8_t falling = game.current.kind;
+  CHECK(holdPiece(game));
+  CHECK(game.current.kind == held);
+  CHECK(game.current.x == spawnPiece(held).x);
+  CHECK(game.hold == falling);
+}
+
+void testAHeldPieceWithNoRoomToEnterEndsTheGame() {
+  Game game;
+  start(game, 5);
+  CHECK(holdPiece(game));
+  hardDrop(game);
+  for (int row = 0; row < 2; ++row) {
+    for (int column = 0; column < kColumns; ++column) game.well[row][column] = O + 1;
+  }
+  game.current = spawnPiece(I);
+  game.current.y = -3;
+  CHECK(holdPiece(game));
+  CHECK(over(game));
+}
+
+void testAClearRemembersItsPoints() {
+  Game game;
+  start(game, 1);
+  game.level = 3;
+  fillRow(game, kRows - 1, 4);
+  game.well[kRows - 1][5] = 0;
+  game.current = spawnPiece(O);
+  hardDrop(game);
+  CHECK(game.lastPoints == 300u);
+  game.current = spawnPiece(O);
+  hardDrop(game);
+  CHECK(game.lastCleared == 0);
+  CHECK(game.lastPoints == 0u);
+}
+
 // Random play on many seeds: every well value stays a kind, every live piece
 // fits, and every game ends.
 void testRandomGamesKeepTheirInvariants() {
@@ -319,7 +378,10 @@ void testRandomGamesKeepTheirInvariants() {
     int moves = 0;
     while (!over(game) && moves < 20000) {
       CHECK(fits(game, game.current));
-      switch (detail::nextRandom(chooser) % 6) {
+      switch (detail::nextRandom(chooser) % 7) {
+        case 6:
+          holdPiece(game);
+          break;
         case 0:
           shift(game, -1);
           break;
@@ -372,6 +434,10 @@ int main() {
   testTheLevelRisesEveryTenLinesAndScalesTheScore();
   testGravityQuickensAndStopsAtAFloor();
   testAFullWellEndsTheGameAndThenNothingMoves();
+  testTheFirstHoldTakesTheNextPieceAndSetsTheCurrentAside();
+  testAHoldIsSpentUntilThePieceSettles();
+  testAHeldPieceWithNoRoomToEnterEndsTheGame();
+  testAClearRemembersItsPoints();
   testRandomGamesKeepTheirInvariants();
 
   std::printf("%d checks, %d failed\n", checks, failures);

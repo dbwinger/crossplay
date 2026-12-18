@@ -19,6 +19,8 @@ enum : fui::ActionId {
   ActionDrop = 5,
   ActionAgain = 6,
   ActionMenu = 7,
+  ActionTurnLeft = 8,
+  ActionHold = 9,
 };
 
 enum class MenuRow : int16_t { Resume = 0, Play };

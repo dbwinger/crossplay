@@ -132,7 +132,7 @@ grep -rl "Button::Up\|Button::Down" src/apps_local/*/ | cut -d/ -f3 | sort -u
 | ------------ | ----------------- | ---------------- |
 | Back         | 41                | as a swipe       |
 | Confirm      | 6                 | **no**           |
-| Left / Right | 2                 | **no**           |
+| Left / Right | 3                 | **no**           |
 | Up / Down    | 22                | **yes**          |
 
 Eighteen of the forty-five directories use Back and nothing else.

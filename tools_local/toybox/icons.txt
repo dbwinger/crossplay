@@ -505,3 +505,5 @@ blockfall_left   = chevron-left
 blockfall_right  = chevron-right
 blockfall_rotate = rotate-cw
 blockfall_drop   = arrow-down-to-line
+blockfall_rotate_left = rotate-ccw
+blockfall_hold   = archive

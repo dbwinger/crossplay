@@ -38,6 +38,8 @@ class BlockfallActivity final : public Activity {
   void goTo(Screen next);
   void newGame();
   void handlePlayInput();
+  // A tap on a control, turned into the rules' verbs.
+  void readTouch(int& moveX, int& turn, bool& drop, bool& hold);
   void recordResult();
   void loadRecord();
 

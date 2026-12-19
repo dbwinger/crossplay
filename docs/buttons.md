@@ -130,12 +130,12 @@ grep -rl "Button::Up\|Button::Down" src/apps_local/*/ | cut -d/ -f3 | sort -u
 
 | Button       | Apps that read it | Exists on X4 Pro |
 | ------------ | ----------------- | ---------------- |
-| Back         | 42                | as a swipe       |
+| Back         | 43                | as a swipe       |
 | Confirm      | 6                 | **no**           |
 | Left / Right | 3                 | **no**           |
 | Up / Down    | 22                | **yes**          |
 
-Nineteen of the forty-six directories use Back and nothing else.
+Twenty of the forty-eight directories use Back and nothing else.
 
 > **The finding below was true when it was written, in August 2026, and it is
 > not true any more.** It said the two real keys were unused by every game we

@@ -510,3 +510,6 @@ blockfall_hold   = archive
 # LICHESS: the knight, which is the Lichess mark. Vendored Lucide gained the
 # chess pieces after `crown` was picked for CHESS.
 lichess          = chess-knight
+# PAIRS: two cards, one lying on the other, which is the whole game. Not
+# `smile`, though the cards are emoji: faces are the player avatar's.
+pairs            = copy

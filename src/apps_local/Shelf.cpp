@@ -38,6 +38,7 @@
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
+#include "pairs/PairsActivity.h"
 #include "picross/PicrossActivity.h"
 #include "player/PlayerActivity.h"
 #include "readingstats/ReadingStatsActivity.h"
@@ -95,6 +96,8 @@ constexpr shelf::Item kGames[] = {
     {"BLOCKFALL", &icon_blockfall_32, &BlockfallActivity::create},
     // Appended, so no row above it moves.
     {"LICHESS", &icon_lichess_32, &LichessActivity::create},
+    // Appended, so no row above it moves.
+    {"PAIRS", &icon_pairs_32, &PairsActivity::create},
 };
 constexpr shelf::Item kApps[] = {
     {"STUDY", &icon_study_32, &StudyActivity::create},

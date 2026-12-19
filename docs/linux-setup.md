@@ -46,7 +46,14 @@ the Sticky restarts or is plugged in, flashing included.
 ```bash
 git clone --recurse-submodules https://github.com/dbwinger/crossplay.git ~/dev/crossplay
 cd ~/dev/crossplay
-git switch feature/learn-v3   # the newest work; branch new apps from here
+git switch personal   # what the devices run; keep this checkout on it
+```
+
+New apps are cut from `personal` into a worktree of their own, never worked
+on here (see "Branches in this checkout" at the end of `AGENTS.md`):
+
+```bash
+git worktree add .claude/worktrees/<name> -b feature/<name> personal
 ```
 
 `freeink-sdk` is a submodule. A clone without `--recurse-submodules` needs

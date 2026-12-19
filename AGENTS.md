@@ -1191,6 +1191,9 @@ Philosophy: We are building a dedicated e-reader, not a Swiss Army knife. If a f
 - Before merging into `personal`, run the host suites the branch touches (at
   least `host-tests/docsclaims` and `host-tests/site`, which count the shelf)
   and build `-e sticky`.
+- The main checkout (`~/dev/crossplay`) stays on `personal`: merges and
+  flashing happen there, and a session opening it reads this section. Never
+  check `personal` out in a worktree, which would lock the main checkout off it.
 - Worktrees on this machine live in `.claude/worktrees/<name>`, not in
   `firmware-next/` and `wt/` as described above. Build and flashing commands
   for Linux are in [docs/linux-setup.md](docs/linux-setup.md).
